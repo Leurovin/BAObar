@@ -239,7 +239,8 @@ const Welcome = (() => {
         s ? h('button', { class: 'btn small', type: 'button', onclick: () => { st.slides.splice(cur + 1, 0, Object.assign({}, s, { id: uid(), _idb: null })); cur++; st.i = cur; save(); build(); paint(); } }, 'Dupliquer') : null,
         s ? h('button', { class: 'btn small', type: 'button', title: 'Monter', onclick: () => move(-1) }, '↑') : null,
         s ? h('button', { class: 'btn small', type: 'button', title: 'Descendre', onclick: () => move(1) }, '↓') : null,
-        s ? h('button', { class: 'btn small danger', type: 'button', onclick: () => { st.slides.splice(cur, 1); cur = clamp(cur, 0, st.slides.length - 1); st.i = Math.max(0, cur); save(); build(); paint(); } }, 'Supprimer') : null);
+        s ? h('button', { class: 'btn small danger', type: 'button', onclick: () => { st.slides.splice(cur, 1); cur = clamp(cur, 0, st.slides.length - 1); st.i = Math.max(0, cur); save(); build(); paint(); } }, 'Supprimer') : null,
+        st.slides.length > 1 ? h('button', { class: 'btn small danger', type: 'button', title: 'Supprime toutes les diapositives (le diaporama entier)', onclick: () => { if (!confirm('Supprimer les ' + st.slides.length + ' diapositives de l\'accueil ?')) return; st.slides.length = 0; cur = 0; st.i = 0; save(); build(); paint(); } }, 'Tout supprimer') : null);
 
       const pptIn = h('input', { type: 'file', accept: '.pptx,.ppsx,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.presentationml.slideshow', hidden: true, onchange: async e => {
         const f = e.target.files[0]; e.target.value = ''; if (!f) return;
