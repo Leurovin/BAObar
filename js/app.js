@@ -2,8 +2,8 @@
 'use strict';
 
 const APP_VERSION = 'V.0.2.0';
-const BUILD = '101226-0821';
-const VERSION_DATE = '10/12/2026 à 08h21';
+const BUILD = '101226-1002';
+const VERSION_DATE = '10/12/2026 à 10h02';
 let installPrompt = null;
 
 /* Son */
@@ -61,8 +61,13 @@ blank.addEventListener('pointerup', e => {
   if (e.pointerType === 'touch' && now - lastTap < 350) hideBlank();
   lastTap = now; showHint();
 });
-$('#btnWhite').addEventListener('click', () => showBlank('white'));
-$('#btnBlack').addEventListener('click', () => showBlank('black'));
+/* Menus déroulants de la barre : écrans vides, accueil et diaporama */
+Desk.menus.screens = () => ({ title: 'Écrans vides', items: [
+  { icon: h('span', { class: 'sq white' }), name: 'Écran blanc', desc: 'Touche W', run: () => showBlank('white') },
+  { icon: h('span', { class: 'sq black' }), name: 'Écran noir', desc: 'Touche B', run: () => showBlank('black') }] });
+Desk.menus.welcome = () => ({ title: 'Accueil', items: [
+  { icon: '⛶', name: 'Présenter le diaporama', desc: 'Plein écran, flèches pour avancer', run: () => Welcome.present() },
+  { icon: '✏️', name: 'Modifier l\'accueil', desc: 'Texte, image, diapositives', run: () => Welcome.edit() }] });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !blank.hidden) { hideBlank(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || document.querySelector('dialog[open]')) return;
@@ -118,6 +123,11 @@ function openSettings() {
       h('h3', null, 'Mise en page des fenêtres'),
       seg('layout', [['tile', 'Pavé (côte à côte)'], ['free', 'Superposition libre']]),
       h('p', { class: 'hint' }, 'Pavé : les fenêtres se partagent toute la surface, sans se chevaucher. Glisse la barre de titre d\'une fenêtre sur une autre pour échanger leurs places. Superposition : chaque fenêtre se déplace et se redimensionne librement.'),
+      h('h3', null, 'Écran d\'accueil'),
+      h('p', { class: 'hint' }, 'Quand aucune fenêtre n\'est ouverte, l\'écran reste vide. Tu peux y afficher un texte de bienvenue, une image ou un petit diaporama.'),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn small', type: 'button', onclick: () => { setDlg.close(); Welcome.edit(); } }, 'Modifier l\'accueil'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { setDlg.close(); Welcome.present(); } }, 'Présenter le diaporama')),
       h('h3', null, 'Affichage'),
       check('Écran blanc ou noir en plein écran (touches W et B)', P.blankFs !== false, v => Desk.setPref('blankFs', v)),
       'wakeLock' in navigator ? check('Garder l\'écran allumé tant que cette page est ouverte', wakeWanted, v => setWake(v)) : null,

@@ -16,8 +16,13 @@ const Desk = (() => {
   const el = $('#desk'), fly = $('#flyout');
   const st = Object.assign({ open: [], rects: {}, max: {}, collapsed: {}, order: [] }, Store.get('desk', {}));
   const prefs = Object.assign({ dock: 'left', layout: 'tile', size: 'm' }, Store.get('prefs', {}));
+  /* valeurs anciennes ou invalides : retour aux valeurs par défaut */
+  if (!['left', 'right', 'top', 'bottom'].includes(prefs.dock)) prefs.dock = 'left';
+  if (!['tile', 'free'].includes(prefs.layout)) prefs.layout = 'tile';
+  if (!['s', 'm', 'l'].includes(prefs.size)) prefs.size = 'm';
   const savePrefs = () => Store.set('prefs', prefs);
-  let flyGroup = null;
+  let flyKey = null;
+  const menus = {};          // menus déroulants ajoutés par d'autres modules : { titre, items:[{icon,name,desc,run}] }
   const wins = new Map();            // id -> { tool, win, body, ctx, popup }
   let zTop = 20;
   const isCompact = () => document.body.classList.contains('compact');
@@ -243,18 +248,6 @@ const Desk = (() => {
     save();
   }
 
-  /* ----- barre d'onglets, outils, écran d'accueil ----- */
-  const empty = h('div', { class: 'desk-empty' });
-  function buildEmpty() {
-    empty.innerHTML = '';
-    empty.append(h('p', { class: 'home-intro' }, 'Choisis un outil : il s\'ouvre dans une fenêtre que tu peux déplacer, agrandir ou détacher.'));
-    GROUP_ORDER.forEach(g => {
-      const list = Tools.filter(t => t.group === g); if (!list.length) return;
-      empty.append(h('h2', { class: 'group-title' }, g),
-        h('div', { class: 'grid' }, list.map(t => h('button', { class: 'tile', type: 'button', onclick: () => open(t.id) },
-          h('span', { class: 'ico', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'nm' }, t.name), h('span', { class: 'ds' }, t.desc)))));
-    });
-  }
   /* ----- pavé : les fenêtres se partagent toute la surface, sans se chevaucher ----- */
   const orderIds = () => {
     const ids = [...wins.keys()], ord = st.order.filter(i => ids.includes(i));
@@ -296,25 +289,41 @@ const Desk = (() => {
     const box = $('#dkGroups'); box.innerHTML = '';
     GROUP_ORDER.forEach(g => {
       const n = [...wins.keys()].filter(id => toolOf(id)?.group === g).length;
-      box.append(h('button', { class: 'dk grp' + (flyGroup === g ? ' on' : ''), type: 'button', title: g, 'aria-label': g, 'aria-haspopup': 'menu', 'aria-expanded': String(flyGroup === g), 'data-group': g,
-        onclick: e => toggleFlyout(g, e.currentTarget) }, GROUP_ICON[g], n ? h('span', { class: 'n' }, n) : null));
+      box.append(h('button', { class: 'dk grp' + (flyKey === g ? ' on' : ''), type: 'button', title: g, 'aria-label': g, 'aria-haspopup': 'menu', 'aria-expanded': String(flyKey === g), 'data-group': g,
+        onclick: () => toggleFlyout(g) }, GROUP_ICON[g], n ? h('span', { class: 'n' }, n) : null));
     });
+    $$('[data-fly]').forEach(b => { b.classList.toggle('on', flyKey === b.dataset.fly); b.setAttribute('aria-expanded', String(flyKey === b.dataset.fly)); });
     const bl = $('#btnLayout'), tiled = prefs.layout === 'tile';
     bl.textContent = tiled ? '▦' : '❐';
     bl.title = tiled ? 'Mise en page : pavé. Cliquer pour passer en superposition.' : 'Mise en page : superposition. Cliquer pour passer en pavé.';
     bl.setAttribute('aria-label', bl.title); bl.classList.toggle('on', tiled);
     $('#btnArrange').style.display = tiled ? 'none' : '';
   }
-  function buildFlyout(g) {
-    fly.innerHTML = '';
+  function toolRow(t) {
+    const ids = idsOf(t.id), det = ids.some(i => wins.get(i).popup);
+    return h('div', { class: 'fo-row' },
+      h('button', { class: 'fo-btn' + (ids.length ? ' open' : '') + (det ? ' detached' : ''), type: 'button', role: 'menuitem', onclick: () => { closeFlyout(); toggle(t.id); } },
+        h('span', { class: 'ico', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'fo-name' }, t.name, h('small', null, t.desc)), ids.length > 1 ? h('span', { class: 'n' }, ids.length) : null),
+      h('button', { class: 'fo-plus', type: 'button', title: 'Ouvrir une autre fenêtre « ' + t.name + ' »', 'aria-label': 'Ouvrir un autre ' + t.name, onclick: () => { closeFlyout(); openNew(t.id); } }, '+'));
+  }
+  function buildGroup(g) {
     fly.append(h('div', { class: 'fo-title' }, GROUP_ICON[g] + ' ' + g));
-    Tools.filter(t => t.group === g).forEach(t => {
-      const ids = idsOf(t.id), det = ids.some(i => wins.get(i).popup);
-      fly.append(h('div', { class: 'fo-row' },
-        h('button', { class: 'fo-btn' + (ids.length ? ' open' : '') + (det ? ' detached' : ''), type: 'button', role: 'menuitem', onclick: () => { closeFlyout(); toggle(t.id); } },
-          h('span', { class: 'ico', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'fo-name' }, t.name, h('small', null, t.desc)), ids.length > 1 ? h('span', { class: 'n' }, ids.length) : null),
-        h('button', { class: 'fo-plus', type: 'button', title: 'Ouvrir une autre fenêtre « ' + t.name + ' »', 'aria-label': 'Ouvrir un autre ' + t.name, onclick: () => { closeFlyout(); openNew(t.id); } }, '+')));
+    Tools.filter(t => t.group === g).forEach(t => fly.append(toolRow(t)));
+  }
+  function buildAll() {
+    fly.append(h('div', { class: 'fo-title' }, '☰ Tous les outils'));
+    const wrap = h('div', { class: 'fo-all' });
+    GROUP_ORDER.forEach(g => {
+      const list = Tools.filter(t => t.group === g); if (!list.length) return;
+      wrap.append(h('div', { class: 'fo-group' }, h('div', { class: 'fo-title' }, GROUP_ICON[g] + ' ' + g), list.map(toolRow)));
     });
+    fly.append(wrap);
+  }
+  function buildMenu(def) {
+    fly.append(h('div', { class: 'fo-title' }, def.title));
+    def.items.forEach(it => fly.append(h('div', { class: 'fo-row' },
+      h('button', { class: 'fo-btn', type: 'button', role: 'menuitem', onclick: () => { closeFlyout(); it.run(); } },
+        h('span', { class: 'ico', 'aria-hidden': 'true' }, it.icon), h('span', { class: 'fo-name' }, it.name, it.desc ? h('small', null, it.desc) : null)))));
   }
   function placeFlyout(btn) {
     const r = btn.getBoundingClientRect(), f = fly.getBoundingClientRect(), d = document.body.dataset.dock, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, m = 6;
@@ -326,14 +335,15 @@ const Desk = (() => {
     fly.style.left = clamp(x, m, Math.max(m, vw - f.width - m)) + 'px';
     fly.style.top = clamp(y, m, Math.max(m, vh - f.height - m)) + 'px';
   }
-  function openFlyout(g) {
-    flyGroup = g; renderDock();
-    buildFlyout(g); fly.hidden = false;
-    placeFlyout($('#dkGroups [data-group="' + g + '"]'));
+  function openFlyout(key) {
+    flyKey = key; fly.innerHTML = ''; fly.classList.toggle('wide', key === 'all');
+    if (key === 'all') buildAll(); else if (menus[key]) buildMenu(menus[key]()); else buildGroup(key);
+    fly.hidden = false; renderDock();
+    placeFlyout($('[data-fly="' + key + '"]') || $('#dkGroups [data-group="' + key + '"]'));
   }
-  function closeFlyout() { if (flyGroup === null) return; flyGroup = null; fly.hidden = true; renderDock(); }
-  function toggleFlyout(g) { flyGroup === g ? closeFlyout() : openFlyout(g); }
-  document.addEventListener('pointerdown', e => { if (flyGroup !== null && !e.target.closest('#flyout, .dk.grp')) closeFlyout(); }, true);
+  function closeFlyout() { if (flyKey === null) return; flyKey = null; fly.hidden = true; renderDock(); }
+  function toggleFlyout(key) { flyKey === key ? closeFlyout() : openFlyout(key); }
+  document.addEventListener('pointerdown', e => { if (flyKey !== null && !e.target.closest('#flyout, .dk.grp, [data-fly]')) closeFlyout(); }, true);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFlyout(); });
 
   function setPref(k, v) {
@@ -350,15 +360,13 @@ const Desk = (() => {
   }
   function refresh() {
     renderDock(); tile();
-    const onDesk = [...wins.values()].some(w => !w.popup);
-    if (!onDesk && !empty.isConnected) el.append(empty);
-    if (onDesk && empty.isConnected) empty.remove();
+    document.body.classList.toggle('empty', ![...wins.values()].some(w => !w.popup));
   }
 
   /* ----- adaptation à la taille de l'écran ----- */
   function layout() {
     applyPrefs(); placeAll();
-    if (flyGroup !== null) closeFlyout();
+    if (flyKey !== null) closeFlyout();
   }
 
   function init() {
@@ -367,11 +375,12 @@ const Desk = (() => {
     $('#btnLayout').addEventListener('click', () => setPref('layout', prefs.layout === 'tile' ? 'free' : 'tile'));
     $('#btnArrange').addEventListener('click', arrange);
     $('#btnCloseAll').addEventListener('click', closeAll);
-    buildEmpty(); refresh();
+    $$('[data-fly]').forEach(b => b.addEventListener('click', () => toggleFlyout(b.dataset.fly)));
+    Welcome.init(el); refresh();
     new ResizeObserver(layout).observe(el);
     window.addEventListener('resize', layout);
     (st.open || []).forEach(open);
     refresh();
   }
-  return { init, open, openNew, close, closeAll, toggle, arrange, detach, tile, wins, st, prefs, setPref, noPip: false };
+  return { init, open, openNew, close, closeAll, toggle, arrange, detach, tile, wins, st, prefs, setPref, menus, noPip: false };
 })();
