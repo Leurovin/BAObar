@@ -1,9 +1,9 @@
 /* Application : version, paramètres, écrans blanc et noir, sauvegarde, À propos, hors ligne, démarrage */
 'use strict';
 
-const APP_VERSION = 'V.0.1.0';
-const BUILD = '101226-0543';
-const VERSION_DATE = '10/12/2026 à 05h43';
+const APP_VERSION = 'V.0.2.0';
+const BUILD = '101226-0556';
+const VERSION_DATE = '10/12/2026 à 05h56';
 let installPrompt = null;
 
 /* Son */

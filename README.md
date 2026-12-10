@@ -57,3 +57,10 @@ Pour créer un outil : appeler `registerTool({ id, name, icon, group, desc, rend
 ## Données
 
 Les réglages, listes et états (minuteurs en cours compris) sont enregistrés dans le navigateur de chaque appareil. Rien n'est envoyé sur Internet.
+
+## Écran d'accueil et menus (V.0.2.0)
+
+- Au démarrage, la zone de travail est vide (seule la barre est visible).
+- Bouton ☰ : « Tous les outils » (14 outils, « + » pour en ouvrir une copie).
+- Un seul logo « Écrans » (blanc / noir, touches W et B).
+- Logo 🎞️ : texte ou image de bienvenue, petit diaporama (module `js/welcome.js`), présentation plein écran.
