@@ -15,24 +15,33 @@ const Sessions = (() => {
   const fmt = t => { const d = new Date(t); return d.toLocaleDateString('fr-FR') + ' ' + pad(d.getHours()) + 'h' + pad(d.getMinutes()); };
 
   /* --- stockage des instantanés (IndexedDB : plus de place que le localStorage) --- */
-  const db = () => new Promise((res, rej) => {
-    const r = indexedDB.open('baobar', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('sess');
-    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
-  });
-  const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction('sess', mode), q = fn(t.objectStore('sess')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
-  const dbGet = id => tx('readonly', s => s.get(id));
-  const dbPut = (id, v) => tx('readwrite', s => s.put(v, id));
-  const dbDel = id => tx('readwrite', s => s.delete(id));
+  const dbGet = id => BaoDB.get('sess', id);
+  const dbPut = (id, v) => BaoDB.put('sess', id, v);
+  const dbDel = id => BaoDB.del('sess', id);
 
   const liveKeys = () => { const k = []; for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('of_') && !SKIP.has(n)) k.push(n); } return k; };
   const liveData = () => { const d = {}; liveKeys().forEach(k => { d[k] = localStorage.getItem(k); }); return d; };
+
+  /* images des diapositives d'accueil de la session en cours (stockées dans IndexedDB) */
+  async function liveImgs() {
+    const imgs = {};
+    try {
+      const w = JSON.parse(localStorage.getItem('of_welcome') || '{}');
+      for (const sl of (w.slides || [])) if (sl.img === '@idb') { const v = await BaoDB.get('img', sl.id); if (v) imgs[sl.id] = v; }
+    } catch { /* pas d'images */ }
+    return imgs;
+  }
+  async function restoreImgs(imgs) {
+    await BaoDB.clear('img').catch(() => { });
+    for (const [k, v] of Object.entries(imgs || {})) await BaoDB.put('img', k, v).catch(() => { });
+  }
 
   async function saveCurrent(quiet) {
     if (window.__noSave) return;
     try {
       ClockSet.all.forEach(s => s.save());
-      await dbPut(idx.cur, { data: liveData(), at: Date.now() });
+      if (window.Welcome && Welcome.flush) await Welcome.flush();
+      await dbPut(idx.cur, { data: liveData(), imgs: await liveImgs(), at: Date.now() });
       const c = current(); if (c) { c.updated = Date.now(); saveIdx(); }
       if (!quiet) toast('Session « ' + (c ? c.name : '') + ' » enregistrée.', { ms: 2500 });
     } catch { if (!quiet) toast('Enregistrement impossible (mémoire pleine ou navigation privée).', { ms: 6000 }); }
@@ -43,6 +52,7 @@ const Sessions = (() => {
     if (id === idx.cur) return;
     await saveCurrent(true);
     const rec = await dbGet(id);
+    await restoreImgs(rec && rec.imgs);
     window.__noSave = true;
     liveKeys().forEach(k => localStorage.removeItem(k));
     Object.entries((rec && rec.data) || {}).forEach(([k, v]) => { try { localStorage.setItem(k, v); } catch { /* plein */ } });
@@ -74,17 +84,17 @@ const Sessions = (() => {
   async function create(name, mode) {
     await saveCurrent(true);
     const id = uid();
-    let data = {};
-    if (mode === 'copy') data = resetRuntime(liveData());
+    let data = {}, imgs = {};
+    if (mode === 'copy') { data = resetRuntime(liveData()); imgs = await liveImgs(); }
     else if (mode === 'model') data = modelData();
-    await dbPut(id, { data, at: Date.now() });
+    await dbPut(id, { data, imgs, at: Date.now() });
     idx.list.push({ id, name: name || ('Session ' + (idx.list.length + 1)), updated: Date.now() }); saveIdx();
     await openId(id);
   }
   async function duplicate(id) {
     await saveCurrent(true);
     const rec = await dbGet(id), nid = uid(), src = idx.list.find(s => s.id === id);
-    await dbPut(nid, { data: resetRuntime((rec && rec.data) || {}), at: Date.now() });
+    await dbPut(nid, { data: resetRuntime((rec && rec.data) || {}), imgs: (rec && rec.imgs) || {}, at: Date.now() });
     idx.list.push({ id: nid, name: (src ? src.name : 'Session') + ' (copie)', updated: Date.now() }); saveIdx();
     toast('Session dupliquée (temps remis à zéro).', { ms: 3000 }); build();
   }
@@ -137,5 +147,5 @@ const Sessions = (() => {
     { icon: '➕', name: 'Gérer / créer des sessions…', desc: 'Nouvelle, renommer, dupliquer, supprimer', run: manage },
     { icon: '💾', name: 'Enregistrer maintenant', desc: 'La session en cours est aussi enregistrée automatiquement', run: () => saveCurrent(false) }] });
 
-  return { manage, saveCurrent, openId, create, current: () => current(), list: () => idx.list };
+  return { liveImgs, restoreImgs, manage, saveCurrent, openId, create, current: () => current(), list: () => idx.list };
 })();

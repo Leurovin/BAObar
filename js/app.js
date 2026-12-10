@@ -1,9 +1,9 @@
 /* Application : version, paramètres, écrans blanc et noir, sauvegarde, À propos, hors ligne, démarrage */
 'use strict';
 
-const APP_VERSION = 'V.0.5.0';
-const BUILD = '101226-1317';
-const VERSION_DATE = '10/12/2026 à 13h17';
+const APP_VERSION = 'V.0.6.0';
+const BUILD = '101226-1404';
+const VERSION_DATE = '10/12/2026 à 14h04';
 let installPrompt = null;
 
 /* Son */
@@ -78,20 +78,23 @@ document.addEventListener('keydown', e => {
 /* ---------- Sauvegarde, restauration ---------- */
 const stamp = () => { const d = new Date(), p2 = n => String(n).padStart(2, '0'); return p2(d.getDate()) + p2(d.getMonth() + 1) + String(d.getFullYear()).slice(2) + '-' + p2(d.getHours()) + p2(d.getMinutes()); };
 function ownKeys() { const k = []; for (let i = 0; i < localStorage.length; i++) { const n = localStorage.key(i); if (n && n.startsWith('of_')) k.push(n); } return k; }
-function exportData() {
+async function exportData() {
   ClockSet.all.forEach(s => s.save());
+  try { await Welcome.flush(); } catch { }
   const data = {}; ownKeys().forEach(k => { data[k] = localStorage.getItem(k); });
-  const blob = new Blob([JSON.stringify({ app: 'BAObar', version: APP_VERSION, date: new Date().toISOString(), data }, null, 1)], { type: 'application/json' });
+  let imgs = {}; try { imgs = await Sessions.liveImgs(); } catch { }
+  const blob = new Blob([JSON.stringify({ app: 'BAObar', version: APP_VERSION, date: new Date().toISOString(), data, imgs }, null, 1)], { type: 'application/json' });
   const a = h('a', { href: URL.createObjectURL(blob), download: 'BAObar-sauvegarde-' + stamp() + '.json' });
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 function importData(file) {
   const rd = new FileReader();
-  rd.onload = () => {
+  rd.onload = async () => {
     try {
       const j = JSON.parse(rd.result);
       if (j.app !== 'BAObar' || !j.data) throw new Error('format');
       window.__noSave = true;
+      await Sessions.restoreImgs(j.imgs);
       ownKeys().forEach(k => localStorage.removeItem(k));
       Object.entries(j.data).forEach(([k, v]) => { if (k.startsWith('of_')) localStorage.setItem(k, v); });
       location.reload();

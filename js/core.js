@@ -26,6 +26,19 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
 const pad = n => String(n).padStart(2, '0');
 
+/* Base IndexedDB commune : 'sess' = instantanés des sessions, 'img' = images des diapositives d'accueil */
+const BaoDB = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((res, rej) => {
+    const r = indexedDB.open('baobar', 2);
+    r.onupgradeneeded = () => { const d = r.result; ['sess', 'img'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => { p = null; rej(r.error); };
+  }));
+  const run = async (store, mode, fn) => { const d = await open(); return new Promise((res, rej) => { const t = d.transaction(store, mode), q = fn(t.objectStore(store)); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); }); };
+  return { get: (s, k) => run(s, 'readonly', o => o.get(k)), put: (s, k, v) => run(s, 'readwrite', o => o.put(v, k)), del: (s, k) => run(s, 'readwrite', o => o.delete(k)),
+    keys: s => run(s, 'readonly', o => o.getAllKeys()), clear: s => run(s, 'readwrite', o => o.clear()) };
+})();
+
 /* Stockage local (préfixe pour ne pas se mélanger à d'autres sites) */
 const Store = {
   get(key, def) {

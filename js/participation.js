@@ -6,12 +6,13 @@ registerTool({
   render(root, inst) {
     const el = Part.el;
     const rnd = (n, set) => Array.from({ length: n }, () => set[Math.floor(Math.random() * set.length)]).join('');
-    const st = Object.assign({ api: '', room: '', key: '', title: '', questions: [], cur: 0, tab: 'q' }, inst.store.get('participation', {}));
+    const st = Object.assign({ api: '', short: '', room: '', key: '', title: '', questions: [], cur: 0, tab: 'q' }, inst.store.get('participation', {}));
     if (!st.room) st.room = rnd(5, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789');
     if (!st.key) st.key = rnd(24, 'abcdefghijkmnpqrstuvwxyz23456789');
     const save = () => inst.store.set('participation', st);
     save();
-    const voteUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'vote.html?r=' + st.room + '&api=' + encodeURIComponent(st.api);
+    const longUrl = () => location.origin + location.pathname.replace(/[^/]*$/, '') + 'vote.html?r=' + st.room + '&api=' + encodeURIComponent(st.api);
+    const voteUrl = () => st.short || longUrl();
     const body = el('div', { class: 'col' }), tabs = el('div', { class: 'chips' });
     const status = el('div', { class: 'hint', role: 'status' });
     let pollT = 0, active = '', revealed = false, open = true;
@@ -33,10 +34,12 @@ registerTool({
 
     /* ---------- Réglages ---------- */
     function tabSettings() {
-      const apiIn = el('input', { type: 'text', value: st.api, placeholder: 'https://script.google.com/macros/s/…/exec', oninput: e => { st.api = e.target.value.trim(); save(); } });
-      const roomIn = el('input', { type: 'text', value: st.room, maxlength: 12, style: 'width:140px;text-transform:uppercase', oninput: e => { st.room = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); save(); } });
+      const apiIn = el('input', { type: 'text', value: st.api, placeholder: 'https://script.google.com/macros/s/…/exec', oninput: e => { st.api = e.target.value.trim(); st.short = ''; save(); } });
+      const roomIn = el('input', { type: 'text', value: st.room, maxlength: 12, style: 'width:140px;text-transform:uppercase', oninput: e => { st.room = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); st.short = ''; save(); } });
       const titleIn = el('input', { type: 'text', value: st.title, placeholder: 'Titre affiché aux stagiaires', oninput: e => { st.title = e.target.value; save(); } });
       const link = el('input', { type: 'text', readonly: true, value: st.api ? voteUrl() : '', onclick: e => e.target.select() });
+      let kw = '';
+      const shortIn = el('input', { type: 'text', value: st.short, placeholder: 'https://monlien.dfbox.fr/…', oninput: e => { st.short = e.target.value.trim(); save(); }, onchange: () => refresh() });
       const qrWrap = el('div', { class: 'row center' }, st.api ? qrBox(220) : null);
       const refresh = () => { link.value = st.api ? voteUrl() : ''; qrWrap.innerHTML = ''; if (st.api) qrWrap.append(qrBox(220)); };
       apiIn.addEventListener('change', refresh); roomIn.addEventListener('change', refresh);
@@ -46,10 +49,19 @@ registerTool({
         el('div', { class: 'row' },
           el('button', { class: 'btn small', type: 'button', onclick: async () => { say('Test…'); try { const r = await Part.call(st.api, 'ping', {}); say(r.ok ? '✓ Serveur joint (version ' + r.v + ')' : 'Réponse inattendue', !r.ok); } catch { say('Serveur injoignable : vérifie l\'adresse et le déploiement (accès « Tout le monde »).', true); } } }, 'Tester le serveur')),
         el('div', { class: 'row' }, el('label', { class: 'lab' }, 'Code de la salle', roomIn),
-          el('button', { class: 'btn small', type: 'button', title: 'Nouveau code et nouvelle clé : les anciens résultats restent dans le tableur', onclick: () => { if (!confirm('Générer une nouvelle salle ? Les stagiaires devront rescanner le QR code.')) return; st.room = rnd(5, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'); st.key = rnd(24, 'abcdefghijkmnpqrstuvwxyz23456789'); save(); show(); } }, 'Nouvelle salle')),
+          el('button', { class: 'btn small', type: 'button', title: 'Nouveau code et nouvelle clé : les anciens résultats restent dans le tableur', onclick: () => { if (!confirm('Générer une nouvelle salle ? Les stagiaires devront rescanner le QR code.')) return; st.short = ''; st.room = rnd(5, 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'); st.key = rnd(24, 'abcdefghijkmnpqrstuvwxyz23456789'); save(); show(); } }, 'Nouvelle salle')),
         el('label', { class: 'lab' }, 'Titre', titleIn),
         el('div', { class: 'row' }, el('button', { class: 'btn primary', type: 'button', onclick: async () => { say('Publication…'); try { await publish(); say('✓ Questions publiées (' + st.questions.length + ')'); } catch (e) { say(String(e.message || e), true); } } }, 'Publier les questions')),
         el('label', { class: 'lab' }, 'Lien pour les stagiaires', link),
+        el('label', { class: 'lab' }, 'Lien court (facultatif, YOURLS)', shortIn),
+        el('div', { class: 'row' },
+          el('input', { type: 'text', placeholder: 'mot-clé (facultatif)', maxlength: 40, style: 'width:170px', oninput: e => { kw = e.target.value; } }),
+          el('button', { class: 'btn small', type: 'button', title: 'Crée un lien court sur monlien.dfbox.fr (YOURLS) via ton serveur Google', onclick: async () => {
+            say('Création du lien court…');
+            try { await publish(); const r = await Part.call(st.api, 'shorten', { room: st.room, key: st.key, url: longUrl(), keyword: kw }, true); if (!r.ok) throw new Error(r.err); st.short = r.short; save(); shortIn.value = st.short; refresh(); say('✓ Lien court créé'); }
+            catch (e) { say('Lien court impossible : ' + (e.message || e), true); }
+          } }, 'Créer le lien court'),
+          el('button', { class: 'btn small', type: 'button', onclick: () => { st.short = ''; save(); shortIn.value = ''; refresh(); } }, 'Retirer')),
         el('div', { class: 'row' }, el('button', { class: 'btn small', type: 'button', onclick: () => { link.select(); try { navigator.clipboard.writeText(link.value); say('Lien copié'); } catch { say('Sélectionne et copie le lien'); } } }, 'Copier le lien')),
         qrWrap);
     }

@@ -79,3 +79,7 @@ Réglages > « Taille des fenêtres en pavé » : Compacte (comme « Dé »), Tr
 
 - Outil « Participation » (groupe Groupes) : questions (choix multiple, vrai/faux, humeur, réponse courte, réponse libre, nombre, nuage de mots, classement), QR code, résultats en direct, export CSV.
 - Page stagiaires : `vote.html` (à la racine du dépôt). Serveur : `gas/Code.gs` (voir `gas/LISEZMOI.md`).
+
+## Import PDF et images (V.0.6.0)
+
+Accueil > Modifier : « Importer un PDF (fidèle) » (PowerPoint > Enregistrer sous > PDF) : une page = une diapositive. Les images sont stockées dans IndexedDB (js/core.js, BaoDB), le texte dans le localStorage. pdf.js est dans js/vendor.

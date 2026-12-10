@@ -10,10 +10,33 @@ const Welcome = (() => {
   const blankOn = () => !$('#blank').hidden;
   let tick = 0, presFs = false, hintT = 0;
 
-  function save() {
-    try { localStorage.setItem('of_welcome', JSON.stringify({ slides: st.slides, auto: st.auto })); return true; }
-    catch { toast('Mémoire pleine : l\'image n\'a pas pu être enregistrée. Choisis une image plus légère ou supprime une diapositive.', { ms: 8000 }); return false; }
+  /* Les images vont dans IndexedDB (beaucoup plus de place que le localStorage) ; le texte reste dans le localStorage */
+  let imgSync = Promise.resolve(), warned = false;
+  const hasData = s => typeof s.img === 'string' && s.img.startsWith('data:');
+  function syncImgs() {
+    imgSync = imgSync.then(async () => {
+      const keep = new Set();
+      for (const s of st.slides) {
+        if (s._pending) { keep.add(s.id); continue; }
+        if (hasData(s)) { keep.add(s.id); if (s._idb !== s.img) { await BaoDB.put('img', s.id, s.img); s._idb = s.img; } }
+      }
+      for (const k of await BaoDB.keys('img')) if (!keep.has(k)) await BaoDB.del('img', k);
+    }).catch(() => { if (!warned) { warned = true; toast('Les images n\'ont pas pu être enregistrées (navigation privée ?).', { ms: 6000 }); } });
+    return imgSync;
   }
+  function save() {
+    try {
+      const light = st.slides.map(s => { const { _idb, _pending, ...r } = s; return Object.assign(r, { img: (_pending || hasData(s)) ? '@idb' : s.img }); });
+      localStorage.setItem('of_welcome', JSON.stringify({ slides: light, auto: st.auto }));
+    } catch { toast('Mémoire pleine : le texte n\'a pas pu être enregistré.', { ms: 8000 }); return false; }
+    syncImgs(); return true;
+  }
+  st.slides.forEach(s => { if (s.img === '@idb') { s.img = ''; s._pending = true; } else if (hasData(s)) s._idb = null; });
+  (async () => {
+    await Promise.resolve();
+    for (const s of st.slides) if (s._pending) { try { s.img = (await BaoDB.get('img', s.id)) || ''; s._idb = s.img; } catch { s.img = ''; } delete s._pending; }
+    paint();
+  })();
 
   /* ----- affichage d'une diapositive (bureau, plein écran, aperçu) ----- */
   function renderSlide(el, s) {
@@ -165,15 +188,29 @@ const Welcome = (() => {
         s.fit = (s.title || s.text) ? 'cover' : 'contain'; s.shade = !!(s.title || s.text); s.tone = s.shade ? 'light' : 'dark';
       }
       out.push(s);
-      if (JSON.stringify(out).length > 2300000) imgOk = false;   // on garde le texte quand la mémoire arrive à saturation
     }
     return { slides: out, lost, cut: paths.length > 60, noImg: !imgOk };
+  }
+  /* ----- import d'un PDF : chaque page devient une diapositive (rendu fidèle, c'est le plus sûr pour un PowerPoint) ----- */
+  async function importPdf(file, onProgress) {
+    if (!window.pdfjsLib) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'js/vendor/pdf.min.js'; sc.onload = res; sc.onerror = rej; document.head.append(sc); });
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'js/vendor/pdf.worker.min.js';
+    const doc = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise, out = [], N = Math.min(doc.numPages, 150);
+    for (let n = 1; n <= N; n++) {
+      const page = await doc.getPage(n), v0 = page.getViewport({ scale: 1 }), v = page.getViewport({ scale: 1500 / Math.max(v0.width, v0.height) });
+      const c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: v }).promise;
+      const s = newSlide(); s.img = c.toDataURL('image/jpeg', 0.82); s.fit = 'contain'; s.shade = false; s.bg = '#111827'; s.tone = 'light';
+      s.title = ''; s.text = ''; out.push(s); page.cleanup();
+      if (onProgress) onProgress(n, N);
+    }
+    return { slides: out, cut: doc.numPages > N };
   }
   async function importImages(files) {
     const out = [];
     for (const f of [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))) {
       try { const s = newSlide(); s.img = await loadImage(f, 1600, 260000); s.fit = 'contain'; s.shade = false; s.bg = '#000000'; s.tone = 'light'; out.push(s); } catch { /* fichier illisible */ }
-      if (JSON.stringify(out).length > 2300000) break;
     }
     return out;
   }
@@ -199,12 +236,12 @@ const Welcome = (() => {
       const move = d => { const j = cur + d; if (j < 0 || j >= st.slides.length) return; [st.slides[cur], st.slides[j]] = [st.slides[j], st.slides[cur]]; cur = j; st.i = j; save(); build(); paint(); };
       const acts = h('div', { class: 'row' },
         h('button', { class: 'btn small', type: 'button', onclick: () => { st.slides.splice(cur + (st.slides.length ? 1 : 0), 0, newSlide()); cur = st.slides.length === 1 ? 0 : cur + 1; st.i = cur; save(); build(); paint(); } }, '+ Ajouter'),
-        s ? h('button', { class: 'btn small', type: 'button', onclick: () => { st.slides.splice(cur + 1, 0, Object.assign({}, s, { id: uid() })); cur++; st.i = cur; save(); build(); paint(); } }, 'Dupliquer') : null,
+        s ? h('button', { class: 'btn small', type: 'button', onclick: () => { st.slides.splice(cur + 1, 0, Object.assign({}, s, { id: uid(), _idb: null })); cur++; st.i = cur; save(); build(); paint(); } }, 'Dupliquer') : null,
         s ? h('button', { class: 'btn small', type: 'button', title: 'Monter', onclick: () => move(-1) }, '↑') : null,
         s ? h('button', { class: 'btn small', type: 'button', title: 'Descendre', onclick: () => move(1) }, '↓') : null,
         s ? h('button', { class: 'btn small danger', type: 'button', onclick: () => { st.slides.splice(cur, 1); cur = clamp(cur, 0, st.slides.length - 1); st.i = Math.max(0, cur); save(); build(); paint(); } }, 'Supprimer') : null);
 
-      const pptIn = h('input', { type: 'file', accept: '.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation', hidden: true, onchange: async e => {
+      const pptIn = h('input', { type: 'file', accept: '.pptx,.ppsx,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.presentationml.slideshow', hidden: true, onchange: async e => {
         const f = e.target.files[0]; e.target.value = ''; if (!f) return;
         if (/\.ppt$/i.test(f.name)) { toast('Ancien format .ppt : enregistre-le d\'abord en .pptx dans PowerPoint.', { ms: 6000 }); return; }
         toast('Lecture du PowerPoint…', { ms: 3000 });
@@ -215,6 +252,16 @@ const Welcome = (() => {
           toast(r.slides.length + ' diapositives importées' + (r.noImg ? ' (images partielles : mémoire pleine)' : '') + (r.lost ? ' (' + r.lost + ' image(s) illisible(s))' : '') + (r.cut ? ' — limité aux 60 premières' : '') + '.', { ms: 6000 });
         } catch { toast('Ce fichier PowerPoint n\'a pas pu être lu.', { ms: 5000 }); }
       } });
+      const pdfIn = h('input', { type: 'file', accept: '.pdf,application/pdf', hidden: true, onchange: async e => {
+        const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        try {
+          toast('Lecture du PDF…', { ms: 4000 });
+          const r = await importPdf(f);
+          if (st.slides.length && !confirm('Ajouter ' + r.slides.length + ' diapositives à la suite de celles de l\'accueil ?')) return;
+          st.slides.push(...r.slides); cur = st.slides.length - r.slides.length; st.i = cur; save(); build(); paint();
+          toast(r.slides.length + ' pages importées' + (r.cut ? ' (limité aux 150 premières)' : '') + '.', { ms: 5000 });
+        } catch { toast('Ce PDF n\'a pas pu être lu.', { ms: 5000 }); }
+      } });
       const imgsIn = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: async e => {
         const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
         toast('Import des images…', { ms: 3000 });
@@ -223,8 +270,9 @@ const Welcome = (() => {
         toast(r.length + ' diapositive(s) créée(s).', { ms: 4000 });
       } });
       const imports = h('div', { class: 'row' },
-        h('button', { class: 'btn small', type: 'button', title: 'Reprend le texte et l\'image de chaque diapositive', onclick: () => pptIn.click() }, '📥 Importer un PowerPoint (.pptx)'),
-        h('button', { class: 'btn small', type: 'button', title: 'Une image par diapositive (ex. PowerPoint exporté en PNG ou JPEG)', onclick: () => imgsIn.click() }, '🖼️ Importer des images'), pptIn, imgsIn);
+        h('button', { class: 'btn small primary', type: 'button', title: 'Dans PowerPoint : Fichier > Enregistrer sous > PDF. Chaque page devient une diapositive, mise en page conservée.', onclick: () => pdfIn.click() }, '📄 Importer un PDF (fidèle)'),
+        h('button', { class: 'btn small', type: 'button', title: 'Reprend seulement le texte et l\'image principale de chaque diapositive', onclick: () => pptIn.click() }, '📥 PowerPoint (texte + image)'),
+        h('button', { class: 'btn small', type: 'button', title: 'Une image par diapositive (ex. PowerPoint exporté en PNG ou JPEG)', onclick: () => imgsIn.click() }, '🖼️ Importer des images'), pptIn, pdfIn, imgsIn);
       let form = h('p', { class: 'hint' }, 'Aucune diapositive : l\'accueil reste vide. Clique sur « Ajouter » pour écrire un texte de bienvenue, poser une image ou construire un petit diaporama.');
       if (s) {
         const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => {
@@ -262,5 +310,5 @@ const Welcome = (() => {
   }
 
   function init(deskEl) { deskEl.prepend(layer); document.body.append(presentEl); paint(); }
-  return { init, edit, present, paint, count: () => st.slides.length };
+  return { flush: () => imgSync, init, edit, present, paint, count: () => st.slides.length };
 })();
