@@ -15,25 +15,33 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header id="bar">
-  <h1 id="title">BAObar</h1>
-  <div class="barright">
-    <button id="btnSound" class="iconbtn" title="Son" aria-label="Son">🔔</button>
-    <button id="btnWake" class="iconbtn" title="Garder l'écran allumé" aria-label="Écran allumé">☀</button>
-    <button id="btnFull" class="iconbtn" title="Plein écran" aria-label="Plein écran">⛶</button>
-  </div>
-</header>
-<nav id="nav" aria-label="Barre d'outils">
-  <div id="tabs" role="tablist"></div>
-  <div id="toolbar"></div>
-</nav>
-<main id="desk" aria-label="Bureau"></main>
+<div id="app">
+  <nav id="dock" aria-label="Barre d'outils">
+    <img class="dk-logo" src="icons/icon-192.png" alt="BAObar" title="BAObar" width="32" height="32">
+    <div id="dkGroups" class="dk-sec"></div>
+    <span class="dk-sep"></span>
+    <button id="btnLayout" class="dk" type="button"></button>
+    <button id="btnArrange" class="dk" type="button" title="Ranger les fenêtres en mosaïque" aria-label="Ranger les fenêtres">▦</button>
+    <button id="btnCloseAll" class="dk" type="button" title="Fermer toutes les fenêtres" aria-label="Tout fermer">✕</button>
+    <span class="dk-sep"></span>
+    <button id="btnWhite" class="dk" type="button" title="Écran blanc (touche W)" aria-label="Écran blanc"><span class="sq white"></span></button>
+    <button id="btnBlack" class="dk" type="button" title="Écran noir (touche B)" aria-label="Écran noir"><span class="sq black"></span></button>
+    <span class="dk-spacer"></span>
+    <button id="btnSound" class="dk" type="button" title="Son" aria-label="Son">🔔</button>
+    <button id="btnFull" class="dk" type="button" title="Plein écran" aria-label="Plein écran">⛶</button>
+    <button id="btnSettings" class="dk" type="button" title="Paramètres" aria-label="Paramètres">⚙</button>
+  </nav>
+  <main id="desk" aria-label="Bureau"></main>
+</div>
 <footer id="foot">
   <button id="btnAbout" class="linkbtn" type="button">À propos</button>
   <span class="sep">·</span>
   <span id="footVersion"></span>
   <button id="btnInstall" class="linkbtn" type="button" hidden>Installer l'application</button>
 </footer>
+<div id="flyout" role="menu" hidden></div>
+<div id="blank" hidden role="dialog" aria-label="Écran vide"><div id="blankHint"></div></div>
+<dialog id="settings" aria-labelledby="setTitle"></dialog>
 <dialog id="about" aria-labelledby="aboutTitle">
   <h2 id="aboutTitle">BAObar</h2>
   <p class="hint">Boîte à outils d'animation pour formations</p>
@@ -41,8 +49,9 @@
     <dt>Auteur</dt><dd>Vincent LEFRANT</dd>
     <dt>Contact</dt><dd><a href="mailto:contact@vincentlefrant.fr">contact@vincentlefrant.fr</a></dd>
     <dt>Version</dt><dd id="aboutVersion"></dd>
+    <dt>Date</dt><dd id="aboutDate"></dd>
   </dl>
-  <p class="hint">Fonctionne hors ligne. Les réglages restent enregistrés sur cet appareil.</p>
+  <p class="hint">Fonctionne hors ligne. Les réglages et les temps restent enregistrés sur cet appareil, même après fermeture.</p>
   <form method="dialog"><button class="btn primary" value="close">Fermer</button></form>
 </dialog>
 <div id="toasts" aria-live="assertive"></div>

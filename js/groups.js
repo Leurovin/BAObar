@@ -73,47 +73,100 @@ registerTool({
   }
 });
 
+/* ---------- Quota de sorties : chaque élément peut sortir 1, 2... x fois, par série ou sur la session ---------- */
+function quotaPanel(inst, key, defaults, onChange) {
+  const q = Object.assign({ max: 1, scope: 'serie', counts: {}, serie: 1 }, defaults, inst.store.get(key, {}));
+  const persist = () => inst.store.set(key, q);
+  const save = () => { persist(); paint(); onChange && onChange(); };
+  const sel = h('select', { 'aria-label': 'Nombre de sorties maximum par élément', onchange: e => { q.max = parseInt(e.target.value, 10); save(); } },
+    h('option', { value: 0 }, 'Illimité (avec remise)'),
+    Array.from({ length: 20 }, (_, i) => h('option', { value: i + 1 }, i === 0 ? '1 fois (sans remise)' : (i + 1) + ' fois')));
+  sel.value = String(q.max);
+  const chip = (v, txt) => h('button', { class: 'chip', type: 'button', 'data-scope': v, onclick: () => { q.scope = v; save(); } }, txt);
+  const scopeRow = h('div', { class: 'chips' }, chip('serie', 'Série par série'), chip('session', 'Sur toute la session'));
+  const note = h('div', { class: 'hint' });
+  const bNew = h('button', { class: 'btn small', type: 'button', onclick: () => { api.nextSerie(); save(); } }, 'Nouvelle série');
+  const bReset = h('button', { class: 'btn small', type: 'button', onclick: () => { q.counts = {}; q.serie = 1; save(); } }, 'Tout réinitialiser');
+  function paint() {
+    scopeRow.style.display = q.max ? '' : 'none';
+    note.style.display = q.max ? '' : 'none';
+    bNew.style.display = q.max && q.scope === 'serie' ? '' : 'none';
+    scopeRow.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.scope === q.scope));
+    note.textContent = q.scope === 'serie'
+      ? 'Chacun peut sortir ' + q.max + ' fois par série. Quand tout le monde est sorti ' + q.max + ' fois, une nouvelle série démarre toute seule.'
+      : 'Chacun ne sort que ' + q.max + ' fois en tout, jusqu\'à la réinitialisation.';
+  }
+  const api = {
+    q,
+    el: h('div', { class: 'col' },
+      h('label', { class: 'lab' }, 'Combien de fois un élément peut sortir', sel), scopeRow, note, h('div', { class: 'row' }, bNew, bReset)),
+    count: n => q.counts[n] || 0,
+    full: n => q.max > 0 && (q.counts[n] || 0) >= q.max,
+    eligible: names => [...new Set(names)].filter(n => !api.full(n)),
+    register(list) { list.forEach(n => { q.counts[n] = (q.counts[n] || 0) + 1; }); persist(); },
+    nextSerie() { q.counts = {}; q.serie++; persist(); },
+    prune(names) { Object.keys(q.counts).forEach(k => { if (!names.includes(k)) delete q.counts[k]; }); persist(); },
+    info(names) {
+      const total = new Set(names).size;
+      if (!q.max) return total + ' élément(s), tirage avec remise';
+      return (q.scope === 'serie' ? 'Série ' + q.serie : 'Session') + ' : ' + api.eligible(names).length + ' disponible(s) sur ' + total + ' (max. ' + q.max + ' fois chacun)';
+    }
+  };
+  paint();
+  return api;
+}
+
 /* ---------- Tirage au sort ---------- */
 registerTool({
   id: 'tirage', name: 'Tirage au sort', icon: '🎯', group: 'Groupes', desc: 'Désigne une ou plusieurs personnes',
   render(root, inst) {
     let alive = true; Cleanup.add(() => { alive = false; });
-    let drawn = inst.store.get('drawn', []);
-    const ed = rosterEditor(names => { drawn = drawn.filter(d => names.includes(d)); inst.store.set('drawn', drawn); paintMeta(); });
+    const ed = rosterEditor(names => { quota.prune(names); paintMeta(); });
+    const quota = quotaPanel(inst, 'tirage_quota', { max: 1, scope: 'serie' }, () => paintMeta());
     const big = h('div', { class: 'bigname' }, '?');
     const hist = h('div', { class: 'history' });
     const meta = h('div', { class: 'hint' });
-    const noRepeat = h('input', { type: 'checkbox', checked: inst.store.get('tirage_norep', true), onchange: e => { inst.store.set('tirage_norep', e.target.checked); paintMeta(); } });
     const howMany = h('input', { type: 'number', min: 1, max: 20, value: 1 });
     let busy = false;
-    function pool() {
-      const names = ed.names();
-      return noRepeat.checked ? names.filter(n => !drawn.includes(n)) : names;
-    }
     function paintMeta() {
+      const names = ed.names();
       hist.innerHTML = '';
-      drawn.forEach(d => hist.append(h('span', null, d)));
-      const total = ed.names().length;
-      meta.textContent = noRepeat.checked ? pool().length + ' restant(s) sur ' + total : total + ' participant(s)';
+      Object.entries(quota.q.counts).forEach(([n, c]) => hist.append(h('span', { class: quota.full(n) ? 'full' : '' }, quota.q.max === 1 ? n : n + ' ×' + c)));
+      meta.textContent = quota.info(names);
     }
     function go() {
       if (busy) return;
-      const p = pool(), k = clamp(parseInt(howMany.value) || 1, 1, 20);
-      if (!p.length) { toast(noRepeat.checked ? 'Tout le monde est déjà passé. Réinitialise le tirage.' : 'La liste est vide.'); return; }
-      const winners = shuffle(p).slice(0, k);
+      const names = ed.names(), q = quota.q;
+      if (!names.length) { toast('La liste est vide.'); return; }
+      const k = clamp(parseInt(howMany.value) || 1, 1, 20);
+      let pool = quota.eligible(names), fresh = false;
+      if (!pool.length) {
+        if (q.scope === 'serie') { quota.nextSerie(); pool = quota.eligible(names); fresh = true; }
+        else { toast('Tout le monde est déjà sorti ' + q.max + ' fois sur la session. Réinitialise pour recommencer.', { ms: 5000 }); return; }
+      }
+      let winners = shuffle(pool).slice(0, k);
+      quota.register(winners);
+      if (winners.length < k) {
+        if (q.max && q.scope === 'serie') {      // la série est finie : on complète avec la suivante
+          quota.nextSerie(); fresh = true;
+          const more = shuffle(quota.eligible(names).filter(n => !winners.includes(n))).slice(0, k - winners.length);
+          quota.register(more); winners = winners.concat(more);
+        } else if (q.max) toast('Seulement ' + winners.length + ' personne(s) disponible(s).');
+      }
       busy = true;
-      let i = 0, delay = 40;
+      const shown = [...new Set(names)];
+      let delay = 40;
       const step = () => {
         if (!alive) return;
         if (delay < 330) {
-          big.textContent = p[randInt(p.length)];
+          big.textContent = shown[randInt(shown.length)];
           Sound.tick();
           delay *= 1.13; setTimeout(step, delay);
         } else {
           big.textContent = winners.join('  ·  ');
-          if (winners.length > 1) big.style.fontSize = 'clamp(1.4rem,5cqw,3rem)'; else big.style.fontSize = '';
+          big.style.fontSize = winners.length > 1 ? 'clamp(1.4rem,5cqw,3rem)' : '';
           Sound.ding();
-          if (noRepeat.checked) { drawn.push(...winners); inst.store.set('drawn', drawn); }
+          if (fresh) toast('Nouvelle série : ' + quota.q.serie, { ms: 2500 });
           paintMeta(); busy = false;
         }
       };
@@ -126,10 +179,7 @@ registerTool({
         h('div', { class: 'row center' },
           h('button', { class: 'btn primary big', onclick: go }, 'Tirer au sort'),
           h('label', { class: 'row', style: 'gap:6px' }, howMany, 'personne(s)')),
-        h('div', { class: 'row center' },
-          h('label', { class: 'check' }, noRepeat, 'Sans remise (ne pas retirer la même personne)'),
-          h('button', { class: 'btn small', onclick: () => { drawn = []; inst.store.set('drawn', drawn); big.textContent = '?'; big.style.fontSize = ''; paintMeta(); } }, 'Réinitialiser')),
-        meta, hist)));
+        quota.el, meta, hist)));
     paintMeta();
   }
 });
@@ -142,7 +192,9 @@ registerTool({
     const ta = h('textarea', { 'aria-label': 'Éléments de la roue', value: inst.store.get('wheel_entries', 'Oui\nNon\nPeut-être\nPlus tard') });
     const canvas = h('canvas', { 'aria-label': 'Roue' });
     const result = h('div', { class: 'bigname', style: 'margin-top:10px' }, '');
-    const removeWin = h('input', { type: 'checkbox', checked: inst.store.get('wheel_remove', false), onchange: e => inst.store.set('wheel_remove', e.target.checked) });
+    const quota = quotaPanel(inst, 'wheel_quota', { max: 0, scope: 'serie' }, () => { if (!spinning) draw(); paintMeta(); });
+    const meta = h('div', { class: 'hint' });
+    const paintMeta = () => { meta.textContent = quota.info(items()); };
     let theta = Math.random() * Math.PI * 2, spinning = false;
     const items = () => ta.value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
     const COLORS = ['#1f4e9c', '#c2410c', '#15803d', '#7e22ce', '#b45309', '#0e7490', '#be185d', '#4d7c0f', '#4338ca', '#9f1239'];
@@ -160,6 +212,7 @@ registerTool({
         const a0 = theta + i * seg, a1 = a0 + seg;
         g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, r, a0, a1); g.closePath();
         g.fillStyle = COLORS[i % COLORS.length]; if (n > 1 && n % COLORS.length === 1 && i === n - 1) g.fillStyle = '#475467';
+        if (quota.full(list[i])) g.fillStyle = '#a7b0c0';
         g.fill(); g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
         g.save(); g.translate(cx, cy); g.rotate(a0 + seg / 2);
         const fpx = clamp(r * seg * 0.42, 10, r * 0.13);
@@ -176,8 +229,13 @@ registerTool({
     };
     function spin() {
       const list = items(); if (spinning || list.length < 2) { if (list.length < 2) toast('Ajoute au moins 2 éléments.'); return; }
+      let ok = list.map((t, j) => j).filter(j => !quota.full(list[j])), fresh = false;
+      if (!ok.length) {
+        if (quota.q.scope === 'serie') { quota.nextSerie(); ok = list.map((t, j) => j); fresh = true; draw(); }
+        else { toast('Tous les éléments sont sortis ' + quota.q.max + ' fois sur la session. Réinitialise pour recommencer.', { ms: 5000 }); return; }
+      }
       spinning = true; result.textContent = '';
-      const n = list.length, seg = Math.PI * 2 / n, i = randInt(n), u = 0.12 + Math.random() * 0.76;
+      const n = list.length, seg = Math.PI * 2 / n, i = ok[randInt(ok.length)], u = 0.12 + Math.random() * 0.76;
       const base = 1.5 * Math.PI - (i + u) * seg;
       const k = Math.ceil((theta + Math.PI * 2 * (5 + Math.random() * 2) - base) / (Math.PI * 2));
       const from = theta, to = base + k * Math.PI * 2, dur = 5200, t0 = performance.now();
@@ -190,12 +248,13 @@ registerTool({
         if (p < 1) requestAnimationFrame(frame);
         else {
           spinning = false; result.textContent = list[i]; Sound.ding();
-          if (removeWin.checked) { list.splice(i, 1); ta.value = list.join('\n'); inst.store.set('wheel_entries', ta.value); setTimeout(() => { if (alive) draw(); }, 1800); }
+          quota.register([list[i]]); draw(); paintMeta();
+          if (fresh) toast('Nouvelle série : ' + quota.q.serie, { ms: 2500 });
         }
       };
       requestAnimationFrame(frame);
     }
-    ta.addEventListener('input', () => { inst.store.set('wheel_entries', ta.value); if (!spinning) draw(); });
+    ta.addEventListener('input', () => { inst.store.set('wheel_entries', ta.value); quota.prune(items()); if (!spinning) draw(); paintMeta(); });
     canvas.addEventListener('click', spin);
     const ro = new ResizeObserver(() => { if (!spinning) draw(); }); ro.observe(canvas); Cleanup.add(() => ro.disconnect());
 
@@ -207,8 +266,9 @@ registerTool({
         h('div', { class: 'row' },
           h('button', { class: 'btn primary big', onclick: spin }, 'Lancer la roue'),
           h('button', { class: 'btn small', onclick: () => { ta.value = Roster.get(); ta.dispatchEvent(new Event('input')); } }, 'Charger les participants')),
-        h('label', { class: 'check' }, removeWin, 'Retirer le résultat de la roue après le tour'),
-        h('div', { class: 'hint' }, 'Tu peux aussi cliquer directement sur la roue pour la lancer.'))));
+        quota.el, meta,
+        h('div', { class: 'hint' }, 'Tu peux aussi cliquer directement sur la roue pour la lancer. Les éléments déjà sortis le maximum de fois apparaissent en gris.'))));
+    paintMeta();
     requestAnimationFrame(draw); setTimeout(draw, 60);
   }
 });

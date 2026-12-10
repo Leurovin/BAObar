@@ -1,4 +1,4 @@
-/* Bureau : barre d'outils à onglets et fenêtres déplaçables, redimensionnables et détachables */
+/* Bureau : barre d'outils (4 positions, sous-menus), fenêtres en pavé ou en superposition, détachables */
 'use strict';
 
 const GROUP_ORDER = ['Temps', 'Groupes', 'Hasard', 'Comptage', 'Affichage'];
@@ -10,12 +10,18 @@ const DEFAULT_SIZE = {
 };
 const INTERACTIVE = 'input,textarea,select,button,a,canvas,label,[role=button]';
 
+const GROUP_ICON = { Temps: '⏱️', Groupes: '👥', Hasard: '🎲', Comptage: '🔢', Affichage: '🖥️' };
+
 const Desk = (() => {
-  const el = $('#desk'), tabs = $('#tabs'), toolbar = $('#toolbar');
-  const st = Object.assign({ open: [], rects: {}, max: {}, collapsed: {}, tab: 'Temps' }, Store.get('desk', {}));
+  const el = $('#desk'), fly = $('#flyout');
+  const st = Object.assign({ open: [], rects: {}, max: {}, collapsed: {}, order: [] }, Store.get('desk', {}));
+  const prefs = Object.assign({ dock: 'left', layout: 'tile', size: 'm' }, Store.get('prefs', {}));
+  const savePrefs = () => Store.set('prefs', prefs);
+  let flyGroup = null;
   const wins = new Map();            // id -> { tool, win, body, ctx, popup }
   let zTop = 20;
   const isCompact = () => document.body.classList.contains('compact');
+  const isTile = () => prefs.layout === 'tile' && !isCompact();
   const baseOf = id => id.split('~')[0];
   const nOf = id => parseInt(id.split('~')[1] || '1', 10);
   const toolOf = id => Tools.find(t => t.id === baseOf(id));
@@ -23,7 +29,7 @@ const Desk = (() => {
   const titleOf = id => toolOf(id).name + (nOf(id) > 1 ? ' ' + nOf(id) : '');
 
   function save() {
-    Store.set('desk', { open: [...wins.keys()], rects: st.rects, max: st.max, collapsed: st.collapsed, tab: st.tab });
+    Store.set('desk', { open: [...wins.keys()], rects: st.rects, max: st.max, collapsed: st.collapsed, order: st.order });
   }
 
   /* ----- géométrie ----- */
@@ -68,7 +74,8 @@ const Desk = (() => {
     });
     const r = clampRect(st.rects[id] || defaultRect(id)); st.rects[id] = r; applyRect(win, r);
     if (st.max[id]) win.classList.add('max');
-    if (st.collapsed[id]) win.classList.add('collapsed');
+    if (st.collapsed[id] && !isTile()) win.classList.add('collapsed');
+    if (!st.order.includes(id)) st.order.push(id);
     wire(w, title, handle);
     focus(id); refresh(); save();
   }
@@ -77,7 +84,7 @@ const Desk = (() => {
     const w = wins.get(id); if (!w) return;
     if (w.popup) { const p = w.popup; w.popup = null; try { p.close(); } catch { } }
     disposeContext(w.ctx); w.win.remove(); wins.delete(id);
-    delete st.max[id]; delete st.collapsed[id];
+    delete st.max[id]; delete st.collapsed[id]; st.order = st.order.filter(x => x !== id);
     const front = [...wins.values()].filter(x => !x.popup).sort((a, b) => (+a.win.style.zIndex) - (+b.win.style.zIndex)).pop();
     if (front) focus(front.win.dataset.id);
     refresh(); save();
@@ -117,7 +124,7 @@ const Desk = (() => {
     const w = wins.get(id); if (!w) return;
     w.win.classList.toggle('max', on);
     if (on) { st.max[id] = true; Object.assign(w.win.style, { left: '0px', top: '0px', width: '100%', height: '100%' }); w.win.classList.remove('collapsed'); delete st.collapsed[id]; }
-    else { delete st.max[id]; applyRect(w.win, clampRect(st.rects[id])); }
+    else { delete st.max[id]; if (isTile()) tile(); else applyRect(w.win, clampRect(st.rects[id])); }
     save(); w.body.focus({ preventScroll: true });
   }
   function setCollapsed(id, on) {
@@ -136,6 +143,24 @@ const Desk = (() => {
       if (e.target.closest('.win-btn') || isCompact() || win.classList.contains('max') || e.button > 0) return;
       e.preventDefault(); title.setPointerCapture(e.pointerId); document.body.classList.add('dragging');
       const sx = e.clientX, sy = e.clientY, ox = win.offsetLeft, oy = win.offsetTop, { W, H } = size();
+      if (isTile()) {            // pavé : on glisse la fenêtre sur une autre pour échanger leurs places
+        win.classList.add('lift');
+        const mvT = ev => { win.style.left = ox + ev.clientX - sx + 'px'; win.style.top = oy + ev.clientY - sy + 'px'; };
+        const upT = ev => {
+          title.removeEventListener('pointermove', mvT); title.removeEventListener('pointerup', upT); title.removeEventListener('pointercancel', upT);
+          const dr = el.getBoundingClientRect(), px = ev.clientX - dr.left, py = ev.clientY - dr.top;
+          const hit = [...wins.values()].find(o => o !== w && !o.popup && !o.win.classList.contains('max') &&
+            px >= o.win.offsetLeft && px <= o.win.offsetLeft + o.win.offsetWidth && py >= o.win.offsetTop && py <= o.win.offsetTop + o.win.offsetHeight);
+          document.body.classList.remove('dragging'); win.classList.remove('lift');
+          if (hit && ev.type === 'pointerup') {
+            const ord = orderIds(), a = ord.indexOf(id), b = ord.indexOf(hit.win.dataset.id);
+            if (a > -1 && b > -1) { ord.splice(a, 1); ord.splice(b, 0, id); st.order = ord; }
+          }
+          tile(); save();
+        };
+        title.addEventListener('pointermove', mvT); title.addEventListener('pointerup', upT); title.addEventListener('pointercancel', upT);
+        return;
+      }
       const mv = ev => {
         win.style.left = clamp(ox + ev.clientX - sx, -(win.offsetWidth - 110), W - 110) + 'px';
         win.style.top = clamp(oy + ev.clientY - sy, 0, H - 44) + 'px';
@@ -147,7 +172,7 @@ const Desk = (() => {
       title.addEventListener('pointermove', mv); title.addEventListener('pointerup', up); title.addEventListener('pointercancel', up);
     });
     handle.addEventListener('pointerdown', e => {
-      if (isCompact() || e.button > 0) return;
+      if (isCompact() || isTile() || e.button > 0) return;
       e.preventDefault(); e.stopPropagation(); handle.setPointerCapture(e.pointerId); document.body.classList.add('dragging');
       const sx = e.clientX, sy = e.clientY, ow = win.offsetWidth, oh = win.offsetHeight;
       const mv = ev => {
@@ -165,7 +190,7 @@ const Desk = (() => {
       const act = b.dataset.act;
       if (act === 'close') close(id);
       else if (act === 'max') setMax(id, !win.classList.contains('max'));
-      else if (act === 'collapse') setCollapsed(id, !win.classList.contains('collapsed'));
+      else if (act === 'collapse' && !isTile()) setCollapsed(id, !win.classList.contains('collapsed'));
       else if (act === 'detach') detach(id);
     });
     title.addEventListener('dblclick', e => { if (!e.target.closest('.win-btn') && !isCompact()) setMax(id, !win.classList.contains('max')); });
@@ -204,6 +229,7 @@ const Desk = (() => {
 
   /* ----- mosaïque ----- */
   function arrange() {
+    if (isTile()) return tile();
     const list = [...wins.values()].filter(w => !w.popup);
     if (!list.length) return;
     const { W, H } = size(), n = list.length, cols = Math.min(Math.ceil(Math.sqrt(n)), Math.max(1, Math.floor(W / 340))), rows = Math.ceil(n / cols), gap = 8;
@@ -229,27 +255,101 @@ const Desk = (() => {
           h('span', { class: 'ico', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'nm' }, t.name), h('span', { class: 'ds' }, t.desc)))));
     });
   }
-  function renderNav() {
-    tabs.innerHTML = '';
+  /* ----- pavé : les fenêtres se partagent toute la surface, sans se chevaucher ----- */
+  const orderIds = () => {
+    const ids = [...wins.keys()], ord = st.order.filter(i => ids.includes(i));
+    ids.forEach(i => { if (!ord.includes(i)) ord.push(i); });
+    return ord;
+  };
+  function tile() {
+    if (!isTile()) return;
+    const list = orderIds().map(id => wins.get(id)).filter(w => w && !w.popup);
+    const n = list.length; if (!n) return;
+    const { W, H } = size(), gap = 6;
+    let cols = 1, bestScore = Infinity;
+    for (let c = 1; c <= n; c++) {            // le nombre de colonnes qui donne des cases proches du format 4:3
+      const rows = Math.ceil(n / c), cw = (W - gap * (c + 1)) / c, chh = (H - gap * (rows + 1)) / rows;
+      let score = Math.abs(Math.log(cw / chh / 1.3));
+      if (cw < 300) score += 2 + (300 - cw) / 100;
+      if (chh < 220) score += 2 + (220 - chh) / 100;
+      if (score < bestScore) { bestScore = score; cols = c; }
+    }
+    const rows = Math.ceil(n / cols), base = Math.floor(n / rows), extra = n % rows, chh = (H - gap * (rows + 1)) / rows;
+    let idx = 0;
+    for (let r = 0; r < rows; r++) {
+      const count = base + (r < extra ? 1 : 0), cw = (W - gap * (count + 1)) / count;
+      for (let c = 0; c < count; c++) {
+        const w = list[idx++], id = w.win.dataset.id;
+        w.win.classList.remove('collapsed'); delete st.collapsed[id];
+        if (w.win.classList.contains('max')) continue;
+        applyRect(w.win, { x: Math.round(gap + c * (cw + gap)), y: Math.round(gap + r * (chh + gap)), w: Math.round(cw), h: Math.round(chh) });
+      }
+    }
+  }
+  function placeAll() {
+    if (isTile()) return tile();
+    wins.forEach(w => { const id = w.win.dataset.id; if (!w.win.classList.contains('max') && st.rects[id]) { st.rects[id] = clampRect(st.rects[id]); applyRect(w.win, st.rects[id]); } });
+  }
+
+  /* ----- barre d'outils : boutons de groupes et sous-menus ----- */
+  function renderDock() {
+    const box = $('#dkGroups'); box.innerHTML = '';
     GROUP_ORDER.forEach(g => {
       const n = [...wins.keys()].filter(id => toolOf(id)?.group === g).length;
-      tabs.append(h('button', { class: 'tab', role: 'tab', type: 'button', 'aria-selected': String(st.tab === g), onclick: () => { st.tab = g; save(); renderNav(); } },
-        g, n ? h('span', { class: 'cnt' }, n) : null));
+      box.append(h('button', { class: 'dk grp' + (flyGroup === g ? ' on' : ''), type: 'button', title: g, 'aria-label': g, 'aria-haspopup': 'menu', 'aria-expanded': String(flyGroup === g), 'data-group': g,
+        onclick: e => toggleFlyout(g, e.currentTarget) }, GROUP_ICON[g], n ? h('span', { class: 'n' }, n) : null));
     });
-    tabs.append(h('span', { class: 'tabs-sep' }),
-      h('button', { class: 'tabact arrange', type: 'button', title: 'Ranger toutes les fenêtres en mosaïque', onclick: arrange }, 'Ranger'),
-      h('button', { class: 'tabact', type: 'button', title: 'Fermer toutes les fenêtres', onclick: closeAll }, 'Tout fermer'));
-    toolbar.innerHTML = '';
-    Tools.filter(t => t.group === st.tab).forEach(t => {
-      const ids = idsOf(t.id), isOpen = ids.length > 0, det = ids.some(i => wins.get(i).popup);
-      toolbar.append(h('div', { class: 'toolitem' },
-        h('button', { class: 'toolbtn' + (isOpen ? ' open' : '') + (det ? ' detached' : ''), type: 'button', title: t.desc, 'aria-pressed': String(isOpen), onclick: () => toggle(t.id) },
-          h('span', { class: 'ico', 'aria-hidden': 'true' }, t.icon), t.name, ids.length > 1 ? h('span', { class: 'n' }, ids.length) : null),
-        h('button', { class: 'toolplus', type: 'button', title: 'Ouvrir une autre fenêtre « ' + t.name + ' »', 'aria-label': 'Ouvrir un autre ' + t.name, onclick: () => openNew(t.id) }, '+')));
+    const bl = $('#btnLayout'), tiled = prefs.layout === 'tile';
+    bl.textContent = tiled ? '▦' : '❐';
+    bl.title = tiled ? 'Mise en page : pavé. Cliquer pour passer en superposition.' : 'Mise en page : superposition. Cliquer pour passer en pavé.';
+    bl.setAttribute('aria-label', bl.title); bl.classList.toggle('on', tiled);
+    $('#btnArrange').style.display = tiled ? 'none' : '';
+  }
+  function buildFlyout(g) {
+    fly.innerHTML = '';
+    fly.append(h('div', { class: 'fo-title' }, GROUP_ICON[g] + ' ' + g));
+    Tools.filter(t => t.group === g).forEach(t => {
+      const ids = idsOf(t.id), det = ids.some(i => wins.get(i).popup);
+      fly.append(h('div', { class: 'fo-row' },
+        h('button', { class: 'fo-btn' + (ids.length ? ' open' : '') + (det ? ' detached' : ''), type: 'button', role: 'menuitem', onclick: () => { closeFlyout(); toggle(t.id); } },
+          h('span', { class: 'ico', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'fo-name' }, t.name, h('small', null, t.desc)), ids.length > 1 ? h('span', { class: 'n' }, ids.length) : null),
+        h('button', { class: 'fo-plus', type: 'button', title: 'Ouvrir une autre fenêtre « ' + t.name + ' »', 'aria-label': 'Ouvrir un autre ' + t.name, onclick: () => { closeFlyout(); openNew(t.id); } }, '+')));
     });
   }
+  function placeFlyout(btn) {
+    const r = btn.getBoundingClientRect(), f = fly.getBoundingClientRect(), d = document.body.dataset.dock, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, m = 6;
+    let x = r.left, y = r.top;
+    if (d === 'left') { x = r.right + m; y = r.top; }
+    else if (d === 'right') { x = r.left - f.width - m; y = r.top; }
+    else if (d === 'top') { x = r.left; y = r.bottom + m; }
+    else { x = r.left; y = r.top - f.height - m; }
+    fly.style.left = clamp(x, m, Math.max(m, vw - f.width - m)) + 'px';
+    fly.style.top = clamp(y, m, Math.max(m, vh - f.height - m)) + 'px';
+  }
+  function openFlyout(g) {
+    flyGroup = g; renderDock();
+    buildFlyout(g); fly.hidden = false;
+    placeFlyout($('#dkGroups [data-group="' + g + '"]'));
+  }
+  function closeFlyout() { if (flyGroup === null) return; flyGroup = null; fly.hidden = true; renderDock(); }
+  function toggleFlyout(g) { flyGroup === g ? closeFlyout() : openFlyout(g); }
+  document.addEventListener('pointerdown', e => { if (flyGroup !== null && !e.target.closest('#flyout, .dk.grp')) closeFlyout(); }, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeFlyout(); });
+
+  function setPref(k, v) {
+    prefs[k] = v; savePrefs(); closeFlyout(); applyPrefs();
+    if (k === 'layout') placeAll();
+    refresh(); setTimeout(layout, 0);
+  }
+  function applyPrefs() {
+    const compact = document.documentElement.clientWidth < 720;
+    document.body.classList.toggle('compact', compact);
+    const side = prefs.dock === 'left' || prefs.dock === 'right';
+    document.body.dataset.dock = compact && side ? 'bottom' : prefs.dock;
+    document.body.dataset.size = prefs.size; document.body.dataset.layout = prefs.layout;
+  }
   function refresh() {
-    renderNav();
+    renderDock(); tile();
     const onDesk = [...wins.values()].some(w => !w.popup);
     if (!onDesk && !empty.isConnected) el.append(empty);
     if (onDesk && empty.isConnected) empty.remove();
@@ -257,20 +357,21 @@ const Desk = (() => {
 
   /* ----- adaptation à la taille de l'écran ----- */
   function layout() {
-    document.body.classList.toggle('compact', el.clientWidth < 720);
-    wins.forEach(w => {
-      const id = w.win.dataset.id;
-      if (!w.win.classList.contains('max') && st.rects[id]) { st.rects[id] = clampRect(st.rects[id]); applyRect(w.win, st.rects[id]); }
-    });
+    applyPrefs(); placeAll();
+    if (flyGroup !== null) closeFlyout();
   }
 
   function init() {
     Loop.start();
-    document.body.classList.toggle('compact', el.clientWidth < 720);
+    applyPrefs();
+    $('#btnLayout').addEventListener('click', () => setPref('layout', prefs.layout === 'tile' ? 'free' : 'tile'));
+    $('#btnArrange').addEventListener('click', arrange);
+    $('#btnCloseAll').addEventListener('click', closeAll);
     buildEmpty(); refresh();
     new ResizeObserver(layout).observe(el);
+    window.addEventListener('resize', layout);
     (st.open || []).forEach(open);
-    if (!st.open || !st.open.length) refresh();
+    refresh();
   }
-  return { init, open, openNew, close, closeAll, toggle, arrange, detach, wins, st, noPip: false };
+  return { init, open, openNew, close, closeAll, toggle, arrange, detach, tile, wins, st, prefs, setPref, noPip: false };
 })();

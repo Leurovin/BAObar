@@ -37,7 +37,7 @@ class ClockSet {
     this.clocks = list.map(o => new Clock(o));
     ClockSet.all.push(this);
   }
-  save() { Store.set(this.key, this.clocks); }
+  save() { if (window.__noSave) return; Store.set(this.key, this.clocks); }
   add(o) { const c = new Clock({ kind: this.kind, ...o }); this.clocks.push(c); this.save(); return c; }
   remove(c) { this.clocks = this.clocks.filter(x => x !== c); this.save(); }
 }
@@ -61,25 +61,54 @@ function clockSet(base, inst) {
   return ClockSet.byKey[key];
 }
 
+/* Au démarrage, on recharge toutes les horloges enregistrées (même celles dont la fenêtre est fermée) :
+   elles continuent de compter, et l'alarme sonne à l'heure prévue. */
+(function restoreClocks() {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const m = /^of_(minuteur|chrono|multitimer|multichrono)(~\d+)?$/.exec(localStorage.key(i) || '');
+      if (!m) continue;
+      const key = m[1] + (m[2] || '');
+      if (ClockSet.byKey[key] || !Array.isArray(Store.get(key, null))) continue;
+      const [kind, defs] = CLOCK_DEFAULTS[m[1]];
+      ClockSet.byKey[key] = new ClockSet(key, kind, defs);
+    }
+  } catch { /* stockage indisponible */ }
+})();
+
 /* Surveillance globale : l'alarme sonne même si on est sur un autre outil ou si l'onglet est en arrière-plan */
-setInterval(() => {
+function watchClocks() {
   const now = Date.now();
   ClockSet.all.forEach(set => {
     if (set.kind !== 'down') return;
     let changed = false;
     set.clocks.forEach(c => {
       if (c.running && !c.done && c.value(now) <= 0) {
+        const endedAt = c.startAt + (c.duration - c.elapsed), late = now - endedAt;
         c.elapsed = c.duration; c.startAt = null; c.done = true; changed = true;
-        Sound.alarm();
-        toast('⏰ Temps écoulé' + (c.label ? ' : ' + c.label : ''), { alarm: true, sticky: true });
-        if (navigator.vibrate) try { navigator.vibrate([300, 150, 300]); } catch { }
+        const name = c.label ? ' : ' + c.label : '';
+        if (late > 4000) {        // terminé pendant que l'application était fermée
+          Sound.ding();
+          const min = Math.floor(late / 60000);
+          toast('⏰ Temps écoulé' + name + ' (il y a ' + (min >= 1 ? min + ' min' : Math.round(late / 1000) + ' s') + ')', { alarm: true, sticky: true });
+        } else {
+          Sound.alarm();
+          toast('⏰ Temps écoulé' + name, { alarm: true, sticky: true });
+          if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) try { navigator.vibrate([300, 150, 300]); } catch { }
+        }
       }
     });
     if (changed) set.save();
   });
-}, 200);
-/* Sauvegarde régulière des états en cours (reprise après rechargement) */
-window.addEventListener('pagehide', () => ClockSet.all.forEach(s => s.save()));
+}
+setInterval(watchClocks, 200);
+watchClocks();
+/* Sauvegarde : toutes les 2 s tant qu'une horloge tourne, et à chaque fermeture ou mise en arrière-plan */
+const saveClocks = () => ClockSet.all.forEach(s => s.save());
+setInterval(() => ClockSet.all.forEach(s => { if (s.clocks.some(c => c.running)) s.save(); }), 2000);
+window.addEventListener('pagehide', saveClocks);
+window.addEventListener('beforeunload', saveClocks);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveClocks(); });
 
 /* ---------- Aides d'affichage ---------- */
 function clockState(c, now) {

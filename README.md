@@ -6,14 +6,18 @@ Application web installable et 100 % hors ligne pour animer une formation : minu
 
 ## Interface
 
-- Une barre d'outils à onglets (Temps, Groupes, Hasard, Comptage, Affichage) ouvre chaque outil dans sa propre fenêtre.
-- Les fenêtres se déplacent (glisser la barre de titre), se redimensionnent (coin en bas à droite), se réduisent, s'agrandissent (ou double-clic sur la barre de titre) et se ferment.
-- Le bouton « + » à droite de chaque outil ouvre une copie supplémentaire (par exemple 3 minuteurs de durées différentes) : chaque copie a ses propres réglages et son propre état, mémorisés.
-- Le minuteur et le multi-timer s'affichent en numérique, en horloge (disque de couleur qui se réduit, comme un Time Timer) ou les deux. Le cadran peut représenter la durée du minuteur ou un cadran de 60 minutes, avec 5 couleurs au choix.
-- « Ranger » les met en mosaïque, « Tout fermer » vide le bureau.
-- Le bouton ⧉ détache un outil dans une vraie fenêtre, que tu peux poser n'importe où sur ton écran (autre écran, par-dessus d'autres applications). Fermer cette fenêtre la ramène dans BAObar. Si le navigateur la bloque, autorise les fenêtres surgissantes pour le site.
-- La disposition (outils ouverts, positions, tailles) est mémorisée.
-- Sur petit écran (téléphone), une seule fenêtre est affichée à la fois, en plein écran ; la barre d'outils sert à passer de l'une à l'autre.
+- Une barre d'outils compacte, avec de petits logos, ouvre chaque outil dans sa propre fenêtre. Chaque logo de groupe (Temps, Groupes, Hasard, Comptage, Affichage) déroule un sous-menu : clic sur un outil pour l'ouvrir ou le fermer, bouton « + » pour en ouvrir une copie.
+- Paramètres (roue dentée) : la barre d'outils se place à gauche, à droite, en haut ou en bas, avec des icônes petites, moyennes ou grandes.
+- Deux mises en page, au choix (bouton ▦ ou ❐ de la barre, ou Paramètres) :
+  - Pavé : les fenêtres se partagent toute la surface côte à côte, sans se chevaucher, et se réorganisent seules à chaque ouverture ou fermeture. Glisser la barre de titre d'une fenêtre sur une autre échange leurs places.
+  - Superposition : chaque fenêtre se déplace, se redimensionne et se réduit librement ; « Ranger » les met en mosaïque.
+- Écran blanc et écran noir (boutons de la barre, ou touches W et B) : plein écran vide pour la vidéoprojection. Double-clic ou Échap pour revenir. Les minuteurs continuent de tourner, et les alertes restent visibles.
+- Les alertes (« Temps écoulé ») s'affichent au milieu de la page.
+- Les fenêtres s'agrandissent (ou double-clic sur la barre de titre) et se ferment. Le bouton ⧉ détache un outil dans une vraie fenêtre, que tu peux poser n'importe où sur ton écran. Si le navigateur la bloque, autorise les fenêtres surgissantes pour le site.
+- Minuteur et multi-timer : affichage numérique, en horloge (disque de couleur qui se réduit) ou les deux, 5 couleurs.
+- Tirage au sort et roue : chaque élément peut sortir 1, 2 ou x fois, ou en illimité, soit série par série (une nouvelle série démarre quand tout le monde est sorti x fois), soit sur toute la session.
+- Sauvegarde : les temps, réglages, listes et dispositions sont enregistrés automatiquement. Les minuteurs et chronomètres continuent de compter même si la page est fermée : au retour, le temps est à jour, et une alerte indique les minuteurs terminés pendant l'absence. Paramètres : export et import d'un fichier de sauvegarde.
+- Sur petit écran (téléphone), une seule fenêtre est affichée à la fois, en plein écran, et la barre passe en bas.
 
 Aucune dépendance, aucun outil de compilation : ce sont des fichiers HTML, CSS et JavaScript simples.
 
@@ -35,7 +39,7 @@ Ensuite, tout fonctionne sans connexion.
 
 ## Mettre à jour l'application
 
-Après une modification, mets à jour `VERSION` et `VERSION_DATE` dans `js/app.js` (format jjmmaa-hhmm, affiché dans « À propos ») et la même valeur dans la ligne `const CACHE = ...` de `sw.js`, pour que les appareils récupèrent les nouveaux fichiers. Si tu ajoutes un fichier, ajoute-le aussi à la liste `ASSETS` de `sw.js`.
+Après une modification, mets à jour `APP_VERSION` (format V.x.y.z), `BUILD` (jjmmaa-hhmm) et `VERSION_DATE` dans `js/app.js` (affichés dans « À propos » et en bas de page), et la valeur de `BUILD` dans la ligne `const CACHE = ...` de `sw.js`, pour que les appareils récupèrent les nouveaux fichiers. Si tu ajoutes un fichier, ajoute-le aussi à la liste `ASSETS` de `sw.js`.
 
 ## Organisation du code
 
@@ -45,8 +49,8 @@ Après une modification, mets à jour `VERSION` et `VERSION_DATE` dans `js/app.j
 - `js/counters.js` : compteur, multi-compteur.
 - `js/dice.js` : dé, multi-dés.
 - `js/display.js` : horloge, feu tricolore, frise.
-- `js/desk.js` : barre d'outils à onglets, gestion des fenêtres, détachement.
-- `js/app.js` : son, plein écran, écran allumé, À propos, hors ligne.
+- `js/desk.js` : barre d'outils et sous-menus, fenêtres en pavé ou en superposition, détachement.
+- `js/app.js` : version, paramètres, écrans blanc et noir, sauvegarde, À propos, hors ligne.
 
 Pour créer un outil : appeler `registerTool({ id, name, icon, group, desc, render(root) { ... } })` dans un fichier JS, puis le déclarer dans `index.html` et `sw.js`. Sa taille par défaut se règle dans `DEFAULT_SIZE` de `js/desk.js`.
 
