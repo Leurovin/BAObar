@@ -2,8 +2,8 @@
 'use strict';
 
 const APP_VERSION = 'V.0.2.0';
-const BUILD = '101226-0556';
-const VERSION_DATE = '10/12/2026 à 05h56';
+const BUILD = '101226-0821';
+const VERSION_DATE = '10/12/2026 à 08h21';
 let installPrompt = null;
 
 /* Son */
