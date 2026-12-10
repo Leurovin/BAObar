@@ -20,6 +20,7 @@ const Desk = (() => {
   if (!['left', 'right', 'top', 'bottom'].includes(prefs.dock)) prefs.dock = 'left';
   if (!['tile', 'free'].includes(prefs.layout)) prefs.layout = 'tile';
   if (!['s', 'm', 'l'].includes(prefs.size)) prefs.size = 'm';
+  if (!['auto', 'm', 's'].includes(prefs.cell)) prefs.cell = 'm';   // taille des fenêtres en pavé
   const savePrefs = () => Store.set('prefs', prefs);
   let flyKey = null;
   const menus = {};          // menus déroulants ajoutés par d'autres modules : { titre, items:[{icon,name,desc,run}] }
@@ -259,6 +260,24 @@ const Desk = (() => {
     const list = orderIds().map(id => wins.get(id)).filter(w => w && !w.popup);
     const n = list.length; if (!n) return;
     const { W, H } = size(), gap = 6;
+    const fixed = prefs.cell !== 'auto';
+    if (fixed) {   // fenêtres de taille compacte (comme la fenêtre « dé »), côte à côte, qui passent à la ligne
+      const CW = prefs.cell === 's' ? 300 : 400, CH = prefs.cell === 's' ? 340 : 470;
+      const cols = Math.max(1, Math.min(n, Math.floor((W - gap) / (CW + gap))));
+      const rows = Math.ceil(n / cols);
+      const cw = (W - gap * (cols + 1)) / cols;
+      let chh = Math.min(CH, (H - gap * (rows + 1)) / rows);
+      chh = Math.max(chh, Math.min(CH, 260));
+      list.forEach((w, i) => {
+        const r = Math.floor(i / cols), c = i % cols, id = w.win.dataset.id;
+        w.win.classList.remove('collapsed'); delete st.collapsed[id];
+        if (w.win.classList.contains('max')) return;
+        applyRect(w.win, { x: Math.round(gap + c * (cw + gap)), y: Math.round(gap + r * (chh + gap)), w: Math.round(cw), h: Math.round(chh) });
+      });
+      el.style.overflowY = (rows * (chh + gap) + gap > H) ? 'auto' : 'hidden';
+      return;
+    }
+    el.style.overflowY = 'hidden';
     let cols = 1, bestScore = Infinity;
     for (let c = 1; c <= n; c++) {            // le nombre de colonnes qui donne des cases proches du format 4:3
       const rows = Math.ceil(n / c), cw = (W - gap * (c + 1)) / c, chh = (H - gap * (rows + 1)) / rows;
@@ -352,7 +371,7 @@ const Desk = (() => {
     refresh(); setTimeout(layout, 0);
   }
   function applyPrefs() {
-    const compact = document.documentElement.clientWidth < 720;
+    const compact = document.documentElement.clientWidth < 600;
     document.body.classList.toggle('compact', compact);
     const side = prefs.dock === 'left' || prefs.dock === 'right';
     document.body.dataset.dock = compact && side ? 'bottom' : prefs.dock;

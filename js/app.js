@@ -1,9 +1,9 @@
 /* Application : version, paramètres, écrans blanc et noir, sauvegarde, À propos, hors ligne, démarrage */
 'use strict';
 
-const APP_VERSION = 'V.0.2.0';
-const BUILD = '101226-1002';
-const VERSION_DATE = '10/12/2026 à 10h02';
+const APP_VERSION = 'V.0.3.1';
+const BUILD = '101226-1042';
+const VERSION_DATE = '10/12/2026 à 10h42';
 let installPrompt = null;
 
 /* Son */
@@ -123,6 +123,9 @@ function openSettings() {
       h('h3', null, 'Mise en page des fenêtres'),
       seg('layout', [['tile', 'Pavé (côte à côte)'], ['free', 'Superposition libre']]),
       h('p', { class: 'hint' }, 'Pavé : les fenêtres se partagent toute la surface, sans se chevaucher. Glisse la barre de titre d\'une fenêtre sur une autre pour échanger leurs places. Superposition : chaque fenêtre se déplace et se redimensionne librement.'),
+      h('h3', null, 'Taille des fenêtres en pavé'),
+      seg('cell', [['m', 'Compacte (comme « Dé »)'], ['s', 'Très compacte'], ['auto', 'Remplir l\'écran']]),
+      h('p', { class: 'hint' }, 'Compacte : les fenêtres gardent une petite taille et se placent côte à côte, puis passent à la ligne. Si elles dépassent, la zone défile.'),
       h('h3', null, 'Écran d\'accueil'),
       h('p', { class: 'hint' }, 'Quand aucune fenêtre n\'est ouverte, l\'écran reste vide. Tu peux y afficher un texte de bienvenue, une image ou un petit diaporama.'),
       h('div', { class: 'row' },

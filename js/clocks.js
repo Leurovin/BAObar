@@ -212,9 +212,27 @@ registerTool({
     const resetBtn = h('button', { class: 'btn big', onclick: () => { c.elapsed = 0; c.startAt = null; c.done = false; set.save(); paintBtns(); } }, 'Remise à zéro');
     const inputs = durationInputs(c, set, () => paintBtns());
     const adj = d => { c.duration = Math.max(0, c.duration + d); c.done = c.done && c.value() <= 0; set.save(); inputs.refresh(); };
-    const presets = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60];
-    const chips = h('div', { class: 'chips' }, presets.map(m =>
-      h('button', { class: 'chip', onclick: () => { c.setDuration(m * 60000); set.save(); inputs.refresh(); paintBtns(); } }, m + ' min')));
+    /* 4 boutons de durée personnalisables */
+    let presets = inst.store.get('presets', [5, 10, 15, 30]);
+    if (!Array.isArray(presets) || presets.length !== 4) presets = [5, 10, 15, 30];
+    const chips = h('div', { class: 'chips' });
+    let editing = false;
+    const fmtMin = m => (m < 1 ? Math.round(m * 60) + ' s' : (Number.isInteger(m) ? m : String(m).replace('.', ',')) + ' min');
+    function paintChips() {
+      chips.innerHTML = '';
+      if (!editing) {
+        presets.forEach(m => chips.append(h('button', { class: 'chip', onclick: () => { c.setDuration(Math.round(m * 60000)); set.save(); inputs.refresh(); paintBtns(); } }, fmtMin(m))));
+        chips.append(h('button', { class: 'chip', title: 'Modifier les 4 boutons de durée', 'aria-label': 'Modifier les 4 boutons de durée', onclick: () => { editing = true; paintChips(); } }, '✏️'));
+      } else {
+        const ins = presets.map(m => h('input', { type: 'number', min: '0.5', step: '0.5', value: String(m), style: 'width:70px', 'aria-label': 'Durée en minutes' }));
+        chips.append(...ins, h('span', { class: 'hint' }, 'min'),
+          h('button', { class: 'chip', onclick: () => {
+            const v = ins.map((i, k) => { const n = parseFloat(String(i.value).replace(',', '.')); return n > 0 ? Math.min(n, 999) : presets[k]; });
+            presets = v; inst.store.set('presets', presets); editing = false; paintChips();
+          } }, '✓ Enregistrer'));
+      }
+    }
+    paintChips();
     const opts = dialOptions(inst, applyMode);
     function applyMode() {
       const m = opts.o.mode;

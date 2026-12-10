@@ -64,3 +64,7 @@ Les réglages, listes et états (minuteurs en cours compris) sont enregistrés d
 - Bouton ☰ : « Tous les outils » (14 outils, « + » pour en ouvrir une copie).
 - Un seul logo « Écrans » (blanc / noir, touches W et B).
 - Logo 🎞️ : texte ou image de bienvenue, petit diaporama (module `js/welcome.js`), présentation plein écran.
+
+## Taille des fenêtres en pavé (V.0.3.0)
+
+Réglages > « Taille des fenêtres en pavé » : Compacte (comme « Dé »), Très compacte ou Remplir l écran. Les fenêtres se placent côte à côte puis passent à la ligne ; la zone défile si besoin.
