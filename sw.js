@@ -1,10 +1,10 @@
 /* Service worker : fonctionnement hors ligne.
    Pour forcer la mise à jour chez les utilisateurs après une modification, change le numéro de CACHE. */
-const CACHE = 'baobar-101226-1042';
+const CACHE = 'baobar-101226-1317';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/style.css',
-  './js/core.js', './js/clocks.js', './js/groups.js', './js/counters.js', './js/dice.js', './js/display.js', './js/welcome.js', './js/desk.js', './js/app.js',
+  './js/core.js', './js/clocks.js', './js/groups.js', './js/counters.js', './js/dice.js', './js/display.js', './js/vendor/jszip.min.js', './js/vendor/qrcode.js', './js/part-common.js', './js/participation.js', './vote.html', './js/welcome.js', './js/desk.js', './js/sessions.js', './js/app.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'
 ];
 

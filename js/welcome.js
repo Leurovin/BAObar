@@ -97,20 +97,20 @@ const Welcome = (() => {
   }, 1000);
 
   /* ----- image : réduite pour tenir dans la mémoire de l'appareil ----- */
-  function loadImage(file) {
+  function loadImage(file, max0 = 1600, lim = 600000) {
     return new Promise((res, rej) => {
       const fr = new FileReader();
       fr.onerror = rej;
       fr.onload = () => {
         const im = new Image(); im.onerror = rej;
         im.onload = () => {
-          let max = 1600, q = 0.8, url = '';
+          let max = max0, q = 0.8, url = '';
           for (let k = 0; k < 5; k++) {
             const sc = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas');
             c.width = Math.max(1, Math.round(im.width * sc)); c.height = Math.max(1, Math.round(im.height * sc));
             const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
             url = c.toDataURL('image/jpeg', q);
-            if (url.length < 600000) break;
+            if (url.length < lim) break;
             max *= 0.75; q = Math.max(0.5, q - 0.08);
           }
           res(url);
@@ -122,6 +122,62 @@ const Welcome = (() => {
   }
 
   /* ----- éditeur ----- */
+
+  /* ----- import d'un PowerPoint (.pptx) : texte et image de chaque diapositive ----- */
+  const IMG_EXT = /\.(png|jpe?g|gif|webp|bmp)$/i;
+  const dirOf = p => p.slice(0, p.lastIndexOf('/') + 1);
+  const resolve = (base, t) => { if (t.startsWith('/')) return t.slice(1); const parts = (dirOf(base) + t).split('/'), out = []; parts.forEach(x => { if (x === '..') out.pop(); else if (x && x !== '.') out.push(x); }); return out.join('/'); };
+  async function importPptx(file) {
+    if (typeof JSZip === 'undefined') throw new Error('JSZip');
+    const zip = await JSZip.loadAsync(file);
+    const rd = async p => { const f = zip.file(p); return f ? f.async('string') : null; };
+    const dom = s => new DOMParser().parseFromString(s, 'application/xml');
+    const relsOf = async p => { const x = await rd(dirOf(p) + '_rels/' + p.split('/').pop() + '.rels'); const m = {}; if (x) dom(x).querySelectorAll('Relationship').forEach(r => { m[r.getAttribute('Id')] = r.getAttribute('Target'); }); return m; };
+    let paths = [];
+    try {
+      const pres = dom(await rd('ppt/presentation.xml')), rel = await relsOf('ppt/presentation.xml');
+      paths = [...pres.getElementsByTagName('p:sldId')].map(n => rel[n.getAttribute('r:id')]).filter(Boolean).map(t => resolve('ppt/presentation.xml', t));
+    } catch { /* ordre de repli ci-dessous */ }
+    if (!paths.length) paths = Object.keys(zip.files).filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((x, y) => parseInt(x.match(/(\d+)\.xml/)[1], 10) - parseInt(y.match(/(\d+)\.xml/)[1], 10));
+    if (!paths.length) throw new Error('vide');
+    const out = []; let imgOk = true, lost = 0;
+    for (let n = 0; n < Math.min(paths.length, 60); n++) {
+      const p = paths[n], x = dom(await rd(p) || '<a/>'), rel = await relsOf(p);
+      let title = '', lines = [];
+      [...x.getElementsByTagName('p:sp')].forEach(sp => {
+        const ph = sp.getElementsByTagName('p:ph')[0], type = ph ? (ph.getAttribute('type') || 'body') : '';
+        if (/^(sldNum|ftr|dt)$/.test(type)) return;
+        const paras = [...sp.getElementsByTagName('a:p')].map(pp => [...pp.getElementsByTagName('a:t')].map(t => t.textContent).join('')).filter(t => t.trim());
+        if (!paras.length) return;
+        if (/^(title|ctrTitle)$/.test(type) && !title) title = paras.join(' '); else lines.push(...paras);
+      });
+      let best = null;
+      for (const b of x.getElementsByTagName('a:blip')) {
+        const t = rel[b.getAttribute('r:embed')]; if (!t) continue;
+        const mp = resolve(p, t); if (!IMG_EXT.test(mp) || !zip.file(mp)) continue;
+        const blob = await zip.file(mp).async('blob');
+        if (!best || blob.size > best.size) best = blob;
+      }
+      const s = newSlide(); s.title = title; s.text = lines.join('\n');
+      if (!s.title && !s.text && !best) s.title = 'Diapositive ' + (n + 1);
+      if (best && imgOk) {
+        try { s.img = await loadImage(new File([best], 'i.jpg', { type: best.type || 'image/png' }), 1280, 220000); } catch { lost++; }
+        s.fit = (s.title || s.text) ? 'cover' : 'contain'; s.shade = !!(s.title || s.text); s.tone = s.shade ? 'light' : 'dark';
+      }
+      out.push(s);
+      if (JSON.stringify(out).length > 2300000) imgOk = false;   // on garde le texte quand la mémoire arrive à saturation
+    }
+    return { slides: out, lost, cut: paths.length > 60, noImg: !imgOk };
+  }
+  async function importImages(files) {
+    const out = [];
+    for (const f of [...files].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))) {
+      try { const s = newSlide(); s.img = await loadImage(f, 1600, 260000); s.fit = 'contain'; s.shade = false; s.bg = '#000000'; s.tone = 'light'; out.push(s); } catch { /* fichier illisible */ }
+      if (JSON.stringify(out).length > 2300000) break;
+    }
+    return out;
+  }
+
   const dlg = h('dialog', { id: 'slideEditor', 'aria-labelledby': 'seTitle' });
   document.body.append(dlg);
   dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
@@ -148,6 +204,27 @@ const Welcome = (() => {
         s ? h('button', { class: 'btn small', type: 'button', title: 'Descendre', onclick: () => move(1) }, '↓') : null,
         s ? h('button', { class: 'btn small danger', type: 'button', onclick: () => { st.slides.splice(cur, 1); cur = clamp(cur, 0, st.slides.length - 1); st.i = Math.max(0, cur); save(); build(); paint(); } }, 'Supprimer') : null);
 
+      const pptIn = h('input', { type: 'file', accept: '.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation', hidden: true, onchange: async e => {
+        const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+        if (/\.ppt$/i.test(f.name)) { toast('Ancien format .ppt : enregistre-le d\'abord en .pptx dans PowerPoint.', { ms: 6000 }); return; }
+        toast('Lecture du PowerPoint…', { ms: 3000 });
+        try {
+          const r = await importPptx(f);
+          if (st.slides.length && !confirm('Ajouter ' + r.slides.length + ' diapositives à la suite de celles de l\'accueil ?\n(OK = ajouter, Annuler = ne rien faire)')) return;
+          st.slides.push(...r.slides); cur = st.slides.length - r.slides.length; st.i = cur; save(); build(); paint();
+          toast(r.slides.length + ' diapositives importées' + (r.noImg ? ' (images partielles : mémoire pleine)' : '') + (r.lost ? ' (' + r.lost + ' image(s) illisible(s))' : '') + (r.cut ? ' — limité aux 60 premières' : '') + '.', { ms: 6000 });
+        } catch { toast('Ce fichier PowerPoint n\'a pas pu être lu.', { ms: 5000 }); }
+      } });
+      const imgsIn = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: async e => {
+        const fs = [...e.target.files]; e.target.value = ''; if (!fs.length) return;
+        toast('Import des images…', { ms: 3000 });
+        const r = await importImages(fs); if (!r.length) { toast('Aucune image lisible.'); return; }
+        st.slides.push(...r); cur = st.slides.length - r.length; st.i = cur; save(); build(); paint();
+        toast(r.length + ' diapositive(s) créée(s).', { ms: 4000 });
+      } });
+      const imports = h('div', { class: 'row' },
+        h('button', { class: 'btn small', type: 'button', title: 'Reprend le texte et l\'image de chaque diapositive', onclick: () => pptIn.click() }, '📥 Importer un PowerPoint (.pptx)'),
+        h('button', { class: 'btn small', type: 'button', title: 'Une image par diapositive (ex. PowerPoint exporté en PNG ou JPEG)', onclick: () => imgsIn.click() }, '🖼️ Importer des images'), pptIn, imgsIn);
       let form = h('p', { class: 'hint' }, 'Aucune diapositive : l\'accueil reste vide. Clique sur « Ajouter » pour écrire un texte de bienvenue, poser une image ou construire un petit diaporama.');
       if (s) {
         const file = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => {
@@ -172,7 +249,7 @@ const Welcome = (() => {
         h('h2', { id: 'seTitle' }, 'Écran d\'accueil'),
         h('p', { class: 'hint' }, 'Texte de bienvenue, image ou petit diaporama affichés quand aucune fenêtre n\'est ouverte. Les diapositives sont enregistrées sur cet appareil.'),
         h('div', { class: 'se' },
-          h('div', { class: 'col' }, list, acts),
+          h('div', { class: 'col' }, list, acts, imports),
           h('div', { class: 'col' }, form, st.slides.length > 1 ? autoSel : null)),
         h('h3', { class: 'se-h' }, 'Aperçu'), preview,
         h('div', { class: 'row', style: 'margin-top:14px;justify-content:flex-end' },

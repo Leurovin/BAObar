@@ -1,9 +1,9 @@
 /* Application : version, paramètres, écrans blanc et noir, sauvegarde, À propos, hors ligne, démarrage */
 'use strict';
 
-const APP_VERSION = 'V.0.3.1';
-const BUILD = '101226-1042';
-const VERSION_DATE = '10/12/2026 à 10h42';
+const APP_VERSION = 'V.0.5.0';
+const BUILD = '101226-1317';
+const VERSION_DATE = '10/12/2026 à 13h17';
 let installPrompt = null;
 
 /* Son */
@@ -150,7 +150,7 @@ setDlg.addEventListener('click', e => { if (e.target === setDlg) setDlg.close();
 
 /* ---------- À propos ---------- */
 const aboutDlg = $('#about');
-$('#aboutVersion').textContent = APP_VERSION + ' (livraison ' + BUILD + ')';
+$('#aboutVersion').textContent = APP_VERSION;
 $('#aboutDate').textContent = VERSION_DATE;
 $('#footVersion').textContent = 'Version ' + APP_VERSION + ' · ' + VERSION_DATE;
 $('#btnAbout').addEventListener('click', () => {

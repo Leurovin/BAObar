@@ -68,3 +68,14 @@ Les réglages, listes et états (minuteurs en cours compris) sont enregistrés d
 ## Taille des fenêtres en pavé (V.0.3.0)
 
 Réglages > « Taille des fenêtres en pavé » : Compacte (comme « Dé »), Très compacte ou Remplir l écran. Les fenêtres se placent côte à côte puis passent à la ligne ; la zone défile si besoin.
+
+## Sessions de formation et PowerPoint (V.0.4.0)
+
+- Logo 🗂️ : sessions de formation (fenêtres, réglages, temps écoulés, équipes et diaporama sauvegardés par session). Création : modèle prêt à l'emploi, vide, ou copie. Les instantanés sont dans IndexedDB.
+- Accueil > Modifier : « Importer un PowerPoint (.pptx) » (texte et image de chaque diapositive, via `js/vendor/jszip.min.js`) ou « Importer des images » (une par diapositive).
+- Nouveau logo (boîte à outils débordant d'outils), dans `icons/`.
+
+## Participation stagiaires (V.0.5.0)
+
+- Outil « Participation » (groupe Groupes) : questions (choix multiple, vrai/faux, humeur, réponse courte, réponse libre, nombre, nuage de mots, classement), QR code, résultats en direct, export CSV.
+- Page stagiaires : `vote.html` (à la racine du dépôt). Serveur : `gas/Code.gs` (voir `gas/LISEZMOI.md`).
