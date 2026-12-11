@@ -3,7 +3,7 @@
 
 const Live = (() => {
   let win = null;
-  const def = { mode: 'all', ids: [], slides: false, board: true, screen: 'none' };
+  const def = { mode: 'all', ids: [], slides: false, board: true, draw: false, screen: 'none' };
   const get = () => Object.assign({}, def, Store.get('live', {}));
   const set = p => Store.set('live', Object.assign(get(), p));
   const isOpen = () => !!(win && !win.closed);
@@ -38,20 +38,19 @@ const Live = (() => {
   }
 
   Desk.menus.live = () => {
-    const L = get(), items = [];
-    items.push({ icon: '📺', name: isOpen() ? 'Fenêtre de diffusion : l\'amener devant' : 'Ouvrir la fenêtre de diffusion', desc: 'Glisse-la sur le vidéoprojecteur, puis double-clic = plein écran', run: open });
-    items.push({ icon: L.mode === 'all' ? '🟢' : '⚪', name: 'Diffuser tout le bureau', desc: 'Les stagiaires voient tes fenêtres, sans barre ni réglages', run: () => set({ mode: 'all' }) });
-    items.push({ icon: L.mode === 'sel' ? '🟢' : '⚪', name: 'Diffuser des fenêtres choisies', desc: 'Tu coches celles à montrer', run: () => set({ mode: 'sel' }) });
-    if (L.mode === 'sel') {
-      (Store.get('desk', {}).open || []).forEach(id => items.push({ icon: L.ids.includes(id) ? '☑️' : '⬜', name: nameOf(id), run: () => set({ ids: L.ids.includes(id) ? L.ids.filter(x => x !== id) : [...L.ids, id] }) }));
-      items.push({ icon: L.board ? '☑️' : '⬜', name: 'Tableau (notes et pictos)', run: () => set({ board: !L.board }) });
+    const L = get(), all = L.mode === 'all', items = [], ck = v => v ? '✅' : '⬜', hasImg = !!Store.get('live_bg', '');
+    items.push({ icon: '📺', name: isOpen() ? 'Amener la diffusion devant' : 'Ouvrir la diffusion', run: open });
+    items.push({ keep: true, icon: ck(all), name: 'Tout le bureau', run: () => set({ mode: all ? 'sel' : 'all' }) });
+    if (!all) {
+      (Store.get('desk', {}).open || []).forEach(id => items.push({ keep: true, icon: ck(L.ids.includes(id)), name: nameOf(id), run: () => set({ ids: L.ids.includes(id) ? L.ids.filter(x => x !== id) : [...L.ids, id] }) }));
     }
-    items.push({ icon: L.slides ? '☑️' : '⬜', name: 'Diaporama d\'accueil en plein écran', desc: 'Tu le fais défiler depuis ta fenêtre', run: () => set({ slides: !L.slides }) });
-    items.push({ icon: L.screen === 'none' ? '🟢' : '⚪', name: 'Afficher la diffusion', run: () => set({ screen: 'none' }) });
-    items.push({ icon: '⬛', name: 'Écran noir sur la diffusion', run: () => set({ screen: L.screen === 'black' ? 'none' : 'black' }) });
-    items.push({ icon: '⬜', name: 'Écran blanc sur la diffusion', run: () => set({ screen: L.screen === 'white' ? 'none' : 'white' }) });
-    items.push({ icon: '🖼️', name: Store.get('live_bg', '') ? 'Image : afficher ou changer…' : 'Image à afficher…', desc: 'Une image choisie sur ton ordinateur', run: () => { if (Store.get('live_bg', '') && L.screen !== 'image') set({ screen: 'image' }); else pickImage(); } });
-    if (L.screen === 'image') items.push({ icon: '🔄', name: 'Choisir une autre image…', run: pickImage });
+    items.push({ keep: true, icon: ck(L.board), name: 'Tableau (notes et pictos)', run: () => set({ board: !L.board }) });
+    items.push({ keep: true, icon: ck(L.draw), name: 'Dessins (🖊️)', run: () => set({ draw: !L.draw }) });
+    items.push({ keep: true, icon: ck(L.slides), name: 'Diaporama plein écran', run: () => set({ slides: !L.slides }) });
+    items.push({ keep: true, icon: L.screen === 'black' ? '✅' : '⬛', name: 'Écran noir', run: () => set({ screen: L.screen === 'black' ? 'none' : 'black' }) });
+    items.push({ keep: true, icon: L.screen === 'white' ? '✅' : '⬜', name: 'Écran blanc', run: () => set({ screen: L.screen === 'white' ? 'none' : 'white' }) });
+    items.push({ keep: L.screen === 'image' || hasImg, icon: L.screen === 'image' ? '✅' : '🖼️', name: 'Image', run: () => { if (L.screen === 'image') set({ screen: 'none' }); else if (hasImg) set({ screen: 'image' }); else pickImage(); } });
+    if (hasImg) items.push({ icon: '🔄', name: 'Changer l\'image…', run: pickImage });
     return { title: '📺 Diffusion', items };
   };
   return { open, get, set };

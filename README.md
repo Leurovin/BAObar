@@ -103,3 +103,17 @@ Bouton 📝 : notes autocollantes (6 couleurs, texte multicolore, gras, taille),
 ## V.0.10.0 (101226-1824)
 
 - Nouvel outil ❓ Questions-réponses (groupe Animation) : questions ouvertes (réponse au clic), QCM A B C D en 4 couleurs, propositions libres (vrai, faux, 2 à 6 choix), indice sous la question, bonne réponse mise en valeur, reprise sur la diffusion.
+
+## V.0.10.1 (111226-1324)
+
+- Diffusion : les chronos et minuteurs tournent maintenant en direct, le feu tricolore s'affiche, seuls les affichages sont montrés (pas les réglages ni les textes d'aide), les fenêtres sont plus petites, ajustées à leur contenu et rangées sans se chevaucher.
+- Menu Diffusion : il reste ouvert quand on coche une fenêtre, on peut en choisir plusieurs d'un coup (Échap ou clic ailleurs pour fermer).
+
+## V.0.10.2 (111226-1327)
+
+- Menu Diffusion simplifié : cases à cocher, sans textes d'aide, « Tout le bureau » ou la liste des fenêtres, écran noir, blanc ou image (clic de nouveau pour revenir).
+
+## V.0.10.3 (111226-1329)
+
+- Diffusion : les dessins (🖊️) peuvent apparaître sur l'écran de diffusion (case « Dessins » du menu 📺). Les notes et pictos suivent « Tout le bureau » ou la case « Tableau ».
+- Menu Diffusion : la case « Tableau (notes et pictos) » est toujours disponible, avec ou sans « Tout le bureau ».

@@ -417,3 +417,12 @@ body.live .pl-area .hint{display:none}
 .qz-orow{align-items:center;flex-wrap:nowrap}.qz-orow input[type=text]{flex:1;min-width:0}
 .qz-dot{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:8px;color:#fff;font-weight:800;flex:none}
 .qz-ok{white-space:nowrap;font-weight:700}
+/* Diffusion : seulement l'affichage de chaque outil */
+body.live #toasts{display:none}
+body.live section.win[data-tool] .win-body .card:has(> .chips),body.live section.win[data-tool] .win-body .card:has(> .hint:only-child){display:none!important}
+body.live section.win[data-tool] .win-body .card .hint,body.live section.win[data-tool] .win-body .row.center{display:none!important}
+body.live section.win[data-tool=feu] .two{grid-template-columns:1fr}
+body.live section.win[data-tool=feu] .two>.card:nth-child(2){display:none!important}
+body.live section.win[data-tool=feu] .win-body button.lamp{display:block!important}
+body.live section.win[data-tool=compteur] .win-body input.title-in{display:block!important;border-color:transparent!important;background:transparent!important;text-align:center;font-weight:800}
+#lvDraw{position:fixed;inset:0;z-index:4800;pointer-events:none}#lvDraw[hidden]{display:none}

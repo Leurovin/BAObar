@@ -2,7 +2,7 @@
 'use strict';
 
 const Sessions = (() => {
-  const SKIP = new Set(['of_prefs', 'of_sound', 'of_sessions', 'of_live', 'of_live_bg']);   // réglages de l'appareil, communs à toutes les sessions
+  const SKIP = new Set(['of_prefs', 'of_sound', 'of_sessions', 'of_live', 'of_live_bg', 'of_live_draw']);   // réglages de l'appareil, communs à toutes les sessions
   const CLOCK_RE = /^of_(minuteur|chrono|multitimer|multichrono)(~\d+)?$/;
   const idx = Object.assign({ cur: '', list: [] }, Store.get('sessions', {}));
   if (!Array.isArray(idx.list)) idx.list = [];

@@ -5,6 +5,11 @@ const Draw = (() => {
   const COLORS = ['#d32f2f', '#1565c0', '#2e7d32', '#ef6c00', '#111111', '#ffffff', '#f9d71c'];
   let cv, ctx, bar, on = false, strokes = [], cur = null, tool = 'pen', color = '#d32f2f', size = 4, dpr = 1;
 
+  let pubT = 0;
+  function publish() {   /* copie normalisée pour la fenêtre de diffusion */
+    clearTimeout(pubT);
+    pubT = setTimeout(() => Store.set('live_draw', strokes.map(s => ({ tool: s.tool, color: s.color, size: s.size / innerWidth, pts: s.pts.map(p => [+(p[0] / innerWidth).toFixed(4), +(p[1] / innerHeight).toFixed(4)]) }))), 60);
+  }
   function redrawAll() {
     ctx.clearRect(0, 0, cv.width, cv.height);
     strokes.forEach(drawStroke);
@@ -44,8 +49,8 @@ const Draw = (() => {
     bar.append(h('span', { class: 'dr-sep' }));
     [[3, '•'], [7, '●'], [14, '⬤']].forEach(([n, t]) => bar.append(b(t, 'Épaisseur ' + n, () => { size = n; paintBar(); }, size === n)));
     bar.append(h('span', { class: 'dr-sep' }),
-      b('↶', 'Annuler le dernier trait', () => { strokes.pop(); redrawAll(); }),
-      b('🗑', 'Tout effacer', () => { strokes = []; redrawAll(); }),
+      b('↶', 'Annuler le dernier trait', () => { strokes.pop(); redrawAll(); publish(); }),
+      b('🗑', 'Tout effacer', () => { strokes = []; redrawAll(); publish(); }),
       b('✕ Quitter', 'Quitter le mode dessin (les traits restent affichés)', () => set(false)));
   }
   function set(v) {
@@ -56,17 +61,17 @@ const Draw = (() => {
   function init() {
     cv = h('canvas', { id: 'drawCv', 'aria-hidden': 'true' }); bar = h('div', { id: 'drawBar', hidden: true, role: 'toolbar', 'aria-label': 'Outils de dessin' });
     document.body.append(cv, bar); ctx = cv.getContext('2d'); resize();
-    addEventListener('resize', resize);
+    addEventListener('resize', resize); Store.set('live_draw', []);
     cv.addEventListener('pointerdown', e => {
       if (!on || e.button > 0) return; e.preventDefault(); cv.setPointerCapture(e.pointerId);
-      cur = { tool, color, size, pts: [pt(e)] }; strokes.push(cur); redrawAll();
+      cur = { tool, color, size, pts: [pt(e)] }; strokes.push(cur); redrawAll(); publish();
     });
     cv.addEventListener('pointermove', e => {
       if (!cur) return;
       if (cur.tool === 'arrow') cur.pts = [cur.pts[0], pt(e)]; else cur.pts.push(pt(e));
-      redrawAll();
+      redrawAll(); publish();
     });
-    const end = () => { cur = null; };
+    const end = () => { cur = null; publish(); };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
     document.addEventListener('keydown', e => { if (on && e.key === 'Escape') set(false); });
     const btn = $('#btnDraw'); if (btn) btn.addEventListener('click', () => set(!on));

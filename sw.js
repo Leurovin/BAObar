@@ -1,6 +1,6 @@
 /* Service worker : fonctionnement hors ligne.
    Pour forcer la mise à jour chez les utilisateurs après une modification, change le numéro de CACHE. */
-const CACHE = 'baobar-101226-1824';
+const CACHE = 'baobar-111226-1329';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest',
   './css/style.css',

@@ -341,7 +341,7 @@ const Desk = (() => {
   function buildMenu(def) {
     fly.append(h('div', { class: 'fo-title' }, def.title));
     def.items.forEach(it => fly.append(h('div', { class: 'fo-row' },
-      h('button', { class: 'fo-btn', type: 'button', role: 'menuitem', onclick: () => { closeFlyout(); it.run(); } },
+      h('button', { class: 'fo-btn', type: 'button', role: 'menuitem', onclick: () => { if (it.keep) { const k = flyKey; it.run(); openFlyout(k); } else { closeFlyout(); it.run(); } } },
         h('span', { class: 'ico', 'aria-hidden': 'true' }, it.icon), h('span', { class: 'fo-name' }, it.name, it.desc ? h('small', null, it.desc) : null)))));
   }
   function placeFlyout(btn) {
