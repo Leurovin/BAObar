@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BAObar — Diffusion</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="live">
+<main id="desk" aria-label="Diffusion"></main>
+<div id="lvScreen" hidden></div>
+<div id="lvHint">Double-clic ou touche F : plein écran</div>
+<div id="blank" hidden></div>
+<script src="js/core.js"></script>
+<script>
+/* Fenêtre de diffusion : lecture seule, rien n'est écrit, aucun son */
+window.__noSave = true; Store.set = () => { };
+['ding', 'alarm', 'tick'].forEach(k => { if (Sound[k]) Sound[k] = () => { }; });
+const Desk = { menus: {}, prefs: {}, st: {} };
+</script>
+<script src="js/clocks.js"></script>
+<script src="js/groups.js"></script>
+<script src="js/counters.js"></script>
+<script src="js/dice.js"></script>
+<script src="js/display.js"></script>
+<script src="js/vendor/qrcode.js"></script>
+<script src="js/part-common.js"></script>
+<script src="js/participation.js"></script>
+<script src="js/scores.js"></script>
+<script src="js/quiz.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/merged.js"></script>
+<script src="js/welcome.js"></script>
+<script src="js/board.js"></script>
+<script src="js/live-view.js"></script>
+</body>
+</html>

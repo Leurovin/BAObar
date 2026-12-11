@@ -83,3 +83,23 @@ Réglages > « Taille des fenêtres en pavé » : Compacte (comme « Dé »), Tr
 ## Import PDF et images (V.0.6.0)
 
 Accueil > Modifier : « Importer un PDF (fidèle) » (PowerPoint > Enregistrer sous > PDF) : une page = une diapositive. Les images sont stockées dans IndexedDB (js/core.js, BaoDB), le texte dans le localStorage. pdf.js est dans js/vendor.
+
+## Tableau : notes et pictos (V.0.7.0)
+
+Bouton 📝 : notes autocollantes (6 couleurs, texte multicolore, gras, taille), 90 pictos classés en 8 thèmes, posés et déplacés librement. Module js/board.js, données dans of_board (suivent la session).
+
+## V.0.8.0 (101226-1809)
+
+- Outils regroupés : minuteur, chronomètre, dé et compteur ont chacun un bouton « Un seul / Plusieurs » (fini les outils « multi » séparés). Les anciennes fenêtres enregistrées sont reprises automatiquement.
+- Barre rangée en 3 familles : Temps (minuteur, chrono, horloge, feu, frise), Groupes (équipes, plan de salle, tirage, roue, dé), Animation (compteur, scores, participation).
+- Nouveau : Plan de salle (tables, places, placement au hasard, recherche « qui est où »).
+- Nouveau : Scores et classement (équipes, +/−, podium, barres).
+- Nouveau : Dessin et annotations (🖊️ : stylo, surligneur, flèche, gomme, annuler).
+
+## V.0.9.0 (101226-1820)
+
+- Mode diffusion 📺 (présentateur / vidéoprojecteur) : ouvre `live.html` dans une 2e fenêtre, à glisser sur le 2e écran puis double-clic ou F = plein écran. Elle reproduit en lecture seule (sans barre, sans réglages, sans son) tout le bureau ou les fenêtres cochées, plus le tableau et le diaporama d'accueil. Écran noir, écran blanc ou image choisie. Même ordinateur et même navigateur.
+
+## V.0.10.0 (101226-1824)
+
+- Nouvel outil ❓ Questions-réponses (groupe Animation) : questions ouvertes (réponse au clic), QCM A B C D en 4 couleurs, propositions libres (vrai, faux, 2 à 6 choix), indice sous la question, bonne réponse mise en valeur, reprise sur la diffusion.

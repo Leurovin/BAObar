@@ -1,9 +1,9 @@
 /* Application : version, paramètres, écrans blanc et noir, sauvegarde, À propos, hors ligne, démarrage */
 'use strict';
 
-const APP_VERSION = 'V.0.6.1';
-const BUILD = '101226-1412';
-const VERSION_DATE = '10/12/2026 à 14h12';
+const APP_VERSION = 'V.0.10.0';
+const BUILD = '101226-1824';
+const VERSION_DATE = '10/12/2026 à 18h24';
 let installPrompt = null;
 
 /* Son */
@@ -174,3 +174,5 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
 }
 
 Desk.init();
+Board.init($("#desk"));
+Draw.init();

@@ -1,7 +1,7 @@
 /* Bureau : barre d'outils (4 positions, sous-menus), fenêtres en pavé ou en superposition, détachables */
 'use strict';
 
-const GROUP_ORDER = ['Temps', 'Groupes', 'Hasard', 'Comptage', 'Affichage'];
+const GROUP_ORDER = ['Temps', 'Groupes', 'Animation'];
 const DEFAULT_SIZE = {
   minuteur: [480, 640], chrono: [460, 540], multitimer: [660, 480], multichrono: [660, 480],
   equipes: [780, 580], tirage: [780, 540], roue: [820, 620],
@@ -10,7 +10,7 @@ const DEFAULT_SIZE = {
 };
 const INTERACTIVE = 'input,textarea,select,button,a,canvas,label,[role=button]';
 
-const GROUP_ICON = { Temps: '⏱️', Groupes: '👥', Hasard: '🎲', Comptage: '🔢', Affichage: '🖥️' };
+const GROUP_ICON = { Temps: '⏱️', Groupes: '👥', Animation: '🧩' };
 
 const Desk = (() => {
   const el = $('#desk'), fly = $('#flyout');

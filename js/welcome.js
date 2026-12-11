@@ -311,5 +311,5 @@ const Welcome = (() => {
   }
 
   function init(deskEl) { deskEl.prepend(layer); document.body.append(presentEl); paint(); }
-  return { flush: () => imgSync, init, edit, present, paint, count: () => st.slides.length };
+  return { flush: () => imgSync, init, edit, present, endPresent, sync: () => { st.i = Store.get('welcome_i', st.i); paint(); }, paint, count: () => st.slides.length };
 })();
