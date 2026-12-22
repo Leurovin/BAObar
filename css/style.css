@@ -426,3 +426,14 @@ body.live section.win[data-tool=feu] .two>.card:nth-child(2){display:none!import
 body.live section.win[data-tool=feu] .win-body button.lamp{display:block!important}
 body.live section.win[data-tool=compteur] .win-body input.title-in{display:block!important;border-color:transparent!important;background:transparent!important;text-align:center;font-weight:800}
 #lvDraw{position:fixed;inset:0;z-index:4800;pointer-events:none}#lvDraw[hidden]{display:none}
+/* Dessin : la barre d'outils et les menus restent au-dessus du calque de dessin */
+#dock{z-index:4850}
+#flyout{z-index:4950}
+/* Diffusion : seulement l'élément, sans cadre ni titre */
+body.live section.win[data-tool]{background:transparent;border:0;box-shadow:none;border-radius:0}
+body.live section.win[data-tool] .win-title{display:none!important}
+body.live section.win[data-tool] .win-body{background:transparent;padding:0}
+body.live section.win[data-tool] .card{background:transparent!important;border:0!important;box-shadow:none!important}
+body.live section.win[data-tool] .progress{display:none}
+#lvPreview{position:fixed;z-index:4600;border:0;background:var(--bg,#f4f6fb)}
+.win-btn[data-act=cast]{font-size:.85rem}

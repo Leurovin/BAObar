@@ -69,7 +69,7 @@ const Desk = (() => {
     const btn = (act, txt, title, cls = '') => h('button', { class: 'win-btn ' + cls, 'data-act': act, title, 'aria-label': title, type: 'button' }, txt);
     const title = h('div', { class: 'win-title' },
       h('span', { 'aria-hidden': 'true' }, tool.icon), h('span', { class: 'nm' }, titleOf(id)),
-      btn('detach', '⧉', 'Détacher dans une fenêtre séparée'), btn('collapse', '–', 'Réduire'), btn('max', '▢', 'Agrandir'), btn('close', '✕', 'Fermer', 'close'));
+      btn('cast', '📺', 'Diffuser uniquement cet outil'), btn('detach', '⧉', 'Détacher dans une fenêtre séparée'), btn('collapse', '–', 'Réduire'), btn('max', '▢', 'Agrandir'), btn('close', '✕', 'Fermer', 'close'));
     const handle = h('div', { class: 'win-resize', title: 'Redimensionner' });
     const win = h('section', { class: 'win', 'data-id': id, 'aria-label': titleOf(id) }, title, body, handle);
     const w = { tool, win, body, ctx: newContext(), popup: null };
@@ -198,6 +198,7 @@ const Desk = (() => {
       else if (act === 'max') setMax(id, !win.classList.contains('max'));
       else if (act === 'collapse' && !isTile()) setCollapsed(id, !win.classList.contains('collapsed'));
       else if (act === 'detach') detach(id);
+      else if (act === 'cast') { Live.only(id); toast('Diffusé : ' + titleOf(id)); }
     });
     title.addEventListener('dblclick', e => { if (!e.target.closest('.win-btn') && !isCompact()) setMax(id, !win.classList.contains('max')); });
   }

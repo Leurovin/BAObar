@@ -117,3 +117,13 @@ Bouton 📝 : notes autocollantes (6 couleurs, texte multicolore, gras, taille),
 
 - Diffusion : les dessins (🖊️) peuvent apparaître sur l'écran de diffusion (case « Dessins » du menu 📺). Les notes et pictos suivent « Tout le bureau » ou la case « Tableau ».
 - Menu Diffusion : la case « Tableau (notes et pictos) » est toujours disponible, avec ou sans « Tout le bureau ».
+
+## V.0.10.4 (111226-1338)
+
+- Diffusion épurée : plus de titre ni de cadre, seulement l'élément (cadran, chiffres, feu), plus compact.
+- Les menus et la barre restent cliquables au-dessus du dessin (plus de trait de crayon sur le menu Diffusion).
+
+## V.0.11.0 (221226-1541)
+
+- Bouton 📺 dans la barre de chaque fenêtre : diffuse uniquement cet outil (et ouvre la diffusion si besoin). Cliquer sur un autre outil bascule la diffusion.
+- Menu Diffusion : « Même écran ici (aperçu) » affiche la diffusion sur ton écran, identique à celle du vidéoprojecteur, sans cacher la barre. On prépare les réglages avant, puis on diffuse.

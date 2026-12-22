@@ -50,6 +50,7 @@
     /* 1) on crée chaque outil à sa largeur et on mesure sa vraie hauteur (pas de vide inutile) */
     R.forEach(r => {
       const tool = Tools.find(t => t.id === r.id.split('~')[0]), n = parseInt(r.id.split('~')[1] || '1', 10);
+      r.w = Math.min(r.w, ({ minuteur: 330, chrono: 380, feu: 190, compteur: 330, horloge: 330, de: 330 })[tool.id] || r.w);
       const body = h('div', { class: 'win-body' });
       r.win = h('section', { class: 'win', 'data-tool': tool.id, style: 'left:0;top:0;width:' + r.w + 'px;height:auto;transform-origin:0 0' },
         h('div', { class: 'win-title' }, h('span', null, tool.icon), h('span', { class: 'nm' }, tool.name + (n > 1 ? ' ' + n : ''))), body);
@@ -62,7 +63,7 @@
       r.win.style.height = '2000px';
       const bd = r.win.querySelector('.win-body'), top = bd.getBoundingClientRect().top;
       const bottom = Math.max(0, ...[...bd.querySelectorAll('*')].filter(c => c.offsetHeight && c.offsetHeight < 1500).map(c => c.getBoundingClientRect().bottom));
-      r.h = Math.max(80, r.win.querySelector('.win-title').offsetHeight + (bottom - top) + 8);
+      r.h = Math.max(60, (bottom - top) + 8);
     });
     const W = stage.clientWidth, H = stage.clientHeight, m = 16, gap = 16;
     /* rangement en rangées, sans chevauchement : on réduit l'échelle jusqu'à ce que tout tienne */
